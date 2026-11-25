@@ -72,7 +72,7 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
             return interdire(response);
         }
 
-        // Modifier l'organisation (directions, services, postes, grades,
+        // Modifier l'organisation (directions, services, divisions, postes, grades,
         // statuts) est réservé au chef SPERS ; la lecture reste ouverte
         // à tout compte SPERS actif.
         if (estReferentielOrganisation(path)
@@ -88,7 +88,7 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
     }
 
     private boolean estReferentielOrganisation(String path) {
-        return path.matches("/api/(?:directions|services|postes|grades|statuts)(?:/.*)?");
+        return path.matches("/api/(?:directions|services|divisions|postes|grades|statuts)(?:/.*)?");
     }
 
     private boolean estLecture(HttpServletRequest request) {
@@ -110,6 +110,7 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
                         + "|organisation(?:/.*)?"
                         + "|directions(?:/.*)?"
                         + "|services(?:/.*)?"
+                        + "|divisions(?:/.*)?"
                         + "|postes(?:/.*)?"
                         + "|grades(?:/.*)?"
                         + "|statuts(?:/.*)?"

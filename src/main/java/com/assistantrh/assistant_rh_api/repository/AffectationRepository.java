@@ -30,6 +30,7 @@ public class AffectationRepository {
                 a.service_id,
                 s.code AS service_code,
                 s.nom AS service,
+                dv.nom AS division,
                 a.date_debut,
                 a.date_fin,
                 a.reference_acte,
@@ -39,6 +40,8 @@ public class AffectationRepository {
                 ON p.id = a.poste_id
             JOIN service s
                 ON s.id = a.service_id
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
             WHERE
                 a.employe_id = ?
                 AND a.date_fin IS NULL
@@ -126,6 +129,7 @@ public class AffectationRepository {
                 a.service_id,
                 s.code AS service_code,
                 s.nom AS service,
+                dv.nom AS division,
                 a.date_debut,
                 a.date_fin,
                 a.reference_acte,
@@ -135,6 +139,8 @@ public class AffectationRepository {
                 ON p.id = a.poste_id
             JOIN service s
                 ON s.id = a.service_id
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
             WHERE a.employe_id = ?
             ORDER BY a.date_debut DESC, a.id DESC
             """;

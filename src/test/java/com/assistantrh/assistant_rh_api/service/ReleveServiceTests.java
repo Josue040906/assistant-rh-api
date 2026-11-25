@@ -31,8 +31,10 @@ class ReleveServiceTests {
 
     private static Map<String, Object> poste(int id, String intitule, int places, String service,
                                              List<Map<String, Object>> occupants) {
+        // Un poste de chef est désigné comme poste de responsable (vue responsabilite), pas reconnu à son intitulé.
         return new HashMap<>(Map.of("id", id, "intitule", intitule, "nombre_places", places, "service_id", service.hashCode(),
-                "service", service, "direction", "DGA", "occupants", occupants));
+                "service", service, "direction", "DGA", "occupants", occupants,
+                "responsable", intitule.startsWith("Chef")));
     }
 
     @Test

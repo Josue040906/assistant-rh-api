@@ -126,6 +126,7 @@ public class PosteController {
                             request.intitule(),
                             request.description(),
                             request.serviceId(),
+                            request.divisionId(),
                             request.nombrePlaces()
                     );
 
@@ -148,7 +149,7 @@ public class PosteController {
                     .status(HttpStatus.CONFLICT)
                     .body(Map.of(
                             "message",
-                            "Impossible de créer ce poste. Vérifiez que le service existe."
+                            "Impossible de créer ce poste. Vérifiez que le service existe et que la division appartient à ce service."
                     ));
         }
     }
@@ -167,6 +168,7 @@ public class PosteController {
                             request.intitule(),
                             request.description(),
                             request.serviceId(),
+                            request.divisionId(),
                             request.nombrePlaces()
                     );
 
@@ -196,7 +198,7 @@ public class PosteController {
                     .status(HttpStatus.CONFLICT)
                     .body(Map.of(
                             "message",
-                            "Impossible de modifier ce poste. Vérifiez que le service existe."
+                            "Impossible de modifier ce poste. Vérifiez que le service existe et que la division appartient à ce service."
                     ));
         }
     }
@@ -237,6 +239,7 @@ public class PosteController {
             String intitule,
             String description,
             Long serviceId,
+            Long divisionId,
             Integer nombrePlaces
     ) {}
 }

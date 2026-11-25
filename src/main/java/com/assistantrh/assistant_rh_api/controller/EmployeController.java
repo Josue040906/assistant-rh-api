@@ -22,17 +22,20 @@ public class EmployeController {
     private final AffectationService affectationService;
     private final IdempotenceService idempotenceService;
     private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
+    private final com.assistantrh.assistant_rh_api.service.ResponsableService responsables;
 
     public EmployeController(
             EmployeService employeService,
             AffectationService affectationService,
             IdempotenceService idempotenceService,
-            com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes
+            com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes,
+            com.assistantrh.assistant_rh_api.service.ResponsableService responsables
     ) {
         this.employeService = employeService;
         this.affectationService = affectationService;
         this.idempotenceService = idempotenceService;
         this.demandesOuvertes = demandesOuvertes;
+        this.responsables = responsables;
     }
 
     @GetMapping
@@ -60,6 +63,7 @@ public class EmployeController {
     ) {
         return employeService
                 .getEmployeById(id)
+                .map(responsables::avecHierarchie)
                 .map(ResponseEntity::ok)
                 .orElseGet(
                         () -> ResponseEntity.notFound().build()

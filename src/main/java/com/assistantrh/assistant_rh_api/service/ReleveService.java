@@ -104,7 +104,8 @@ public class ReleveService {
                 libre.put("places", places);
                 libre.put("occupes", occupants.size());
                 libre.put("libres", places - occupants.size());
-                libre.put("responsable", estResponsable(poste.get("intitule")));
+                libre.put("responsable", Boolean.TRUE.equals(poste.get("responsable")));
+                libre.put("division", poste.get("division"));
                 libre.put("releve", plans.get(String.valueOf(poste.get("id"))));
                 postesLibres.add(libre);
             }
@@ -145,13 +146,14 @@ public class ReleveService {
             LocalDate premier = partants.stream().map(occupant -> (LocalDate) occupant.get("depart_prevu"))
                     .min(Comparator.naturalOrder()).orElseThrow();
             boolean vide = partants.size() >= occupants.size();
-            boolean responsable = estResponsable(poste.get("intitule"));
+            boolean responsable = Boolean.TRUE.equals(poste.get("responsable"));
             Map<String, Object> risque = new LinkedHashMap<>();
             risque.put("poste_id", poste.get("id"));
             risque.put("poste", poste.get("intitule"));
             risque.put("description", poste.get("description"));
             risque.put("service_id", poste.get("service_id"));
             risque.put("service", poste.get("service"));
+            risque.put("division", poste.get("division"));
             risque.put("direction_id", poste.get("direction_id"));
             risque.put("direction", poste.get("direction"));
             risque.put("places", poste.get("nombre_places"));
@@ -209,12 +211,6 @@ public class ReleveService {
         resultat.put("postes_libres", postesLibres);
         resultat.put("services", parService);
         return resultat;
-    }
-
-    private static boolean estResponsable(Object intitule) {
-        String texte = texte(intitule).toLowerCase(Locale.FRENCH);
-        return texte.startsWith("chef") || texte.startsWith("directeur") || texte.startsWith("directrice")
-                || texte.startsWith("responsable");
     }
 
     private static String texte(Object valeur) {

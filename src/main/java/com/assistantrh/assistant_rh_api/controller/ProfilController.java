@@ -17,9 +17,12 @@ import java.util.Optional;
 public class ProfilController {
 
     private final EmployeService employeService;
+    private final com.assistantrh.assistant_rh_api.service.ResponsableService responsables;
 
-    public ProfilController(EmployeService employeService) {
+    public ProfilController(EmployeService employeService,
+            com.assistantrh.assistant_rh_api.service.ResponsableService responsables) {
         this.employeService = employeService;
+        this.responsables = responsables;
     }
 
     @GetMapping
@@ -39,7 +42,7 @@ public class ProfilController {
             return ResponseEntity.notFound().build();
         }
 
-        return ResponseEntity.ok(profil.get());
+        return ResponseEntity.ok(responsables.avecHierarchie(profil.get()));
     }
 
     @PutMapping

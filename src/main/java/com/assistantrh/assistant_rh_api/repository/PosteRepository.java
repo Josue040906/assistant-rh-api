@@ -30,12 +30,21 @@ public class PosteRepository {
                 s.code AS code_service,
                 s.nom AS service,
                 d.id AS direction_id,
-                d.nom AS direction
+                d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                r.niveau AS dirige_niveau,
+                r.structure AS dirige_structure
             FROM poste p
             JOIN service s
                 ON p.service_id = s.id
             LEFT JOIN direction d
                 ON s.direction_id = d.id
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
+            LEFT JOIN responsabilite r
+                ON r.poste_id = p.id
             ORDER BY p.intitule
             """;
 
@@ -57,12 +66,21 @@ public class PosteRepository {
                 s.code AS code_service,
                 s.nom AS service,
                 d.id AS direction_id,
-                d.nom AS direction
+                d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                r.niveau AS dirige_niveau,
+                r.structure AS dirige_structure
             FROM poste p
             JOIN service s
                 ON p.service_id = s.id
             LEFT JOIN direction d
                 ON s.direction_id = d.id
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
+            LEFT JOIN responsabilite r
+                ON r.poste_id = p.id
             WHERE p.id = ?
             """;
 
@@ -94,18 +112,28 @@ public class PosteRepository {
                 s.code AS code_service,
                 s.nom AS service,
                 d.id AS direction_id,
-                d.nom AS direction
+                d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                r.niveau AS dirige_niveau,
+                r.structure AS dirige_structure
             FROM poste p
             JOIN service s
                 ON p.service_id = s.id
             LEFT JOIN direction d
                 ON s.direction_id = d.id
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
+            LEFT JOIN responsabilite r
+                ON r.poste_id = p.id
             WHERE
                 p.intitule ILIKE ?
                 OR p.description ILIKE ?
                 OR s.code ILIKE ?
                 OR s.nom ILIKE ?
                 OR d.nom ILIKE ?
+                OR dv.nom ILIKE ?
             ORDER BY
                 CASE
                     WHEN LOWER(p.intitule) = LOWER(?) THEN 1
@@ -124,6 +152,7 @@ public class PosteRepository {
                 pattern,
                 pattern,
                 pattern,
+                pattern,
                 recherche
         );
     }
@@ -135,6 +164,7 @@ public class PosteRepository {
             String intitule,
             String description,
             Long serviceId,
+            Long divisionId,
             int nombrePlaces
     ) {
         String sql = """
@@ -142,14 +172,16 @@ public class PosteRepository {
                 intitule,
                 description,
                 service_id,
+                division_id,
                 nombre_places
             )
-            VALUES (?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?)
             RETURNING
                 id,
                 intitule,
                 description,
                 service_id,
+                division_id,
                 nombre_places
             """;
 
@@ -158,6 +190,7 @@ public class PosteRepository {
                 intitule,
                 description,
                 serviceId,
+                divisionId,
                 nombrePlaces
         );
     }
@@ -170,6 +203,7 @@ public class PosteRepository {
             String intitule,
             String description,
             Long serviceId,
+            Long divisionId,
             int nombrePlaces
     ) {
         String sql = """
@@ -178,6 +212,7 @@ public class PosteRepository {
                 intitule = ?,
                 description = ?,
                 service_id = ?,
+                division_id = ?,
                 nombre_places = ?
             WHERE id = ?
             RETURNING
@@ -185,6 +220,7 @@ public class PosteRepository {
                 intitule,
                 description,
                 service_id,
+                division_id,
                 nombre_places
             """;
 
@@ -194,6 +230,7 @@ public class PosteRepository {
                         intitule,
                         description,
                         serviceId,
+                        divisionId,
                         nombrePlaces,
                         id
                 );
@@ -223,13 +260,17 @@ public class PosteRepository {
         return jdbcTemplate.queryForList("""
             SELECT p.id, p.intitule, p.description, p.nombre_places,
                    s.id AS service_id, s.code AS code_service, s.nom AS service,
-                   d.id AS direction_id, d.nom AS direction
+                   d.id AS direction_id, d.nom AS direction,
+                   dv.id AS division_id, dv.nom AS division,
+                   r.niveau IS NOT NULL AS responsable, r.niveau AS dirige_niveau, r.structure AS dirige_structure
             FROM poste p
             JOIN service s ON s.id = p.service_id
             LEFT JOIN direction d ON d.id = s.direction_id
+            LEFT JOIN division dv ON dv.id = p.division_id
+            LEFT JOIN responsabilite r ON r.poste_id = p.id
             WHERE (?::bigint IS NULL OR p.service_id = ?)
               AND (?::bigint IS NULL OR s.direction_id = ?)
-            ORDER BY d.nom NULLS LAST, s.nom, p.intitule, p.id
+            ORDER BY d.nom NULLS LAST, s.nom, COALESCE(r.rang, 9), dv.nom NULLS FIRST, p.intitule, p.id
             """, serviceId, serviceId, directionId, directionId);
     }
 
@@ -272,7 +313,7 @@ public class PosteRepository {
     public List<Map<String, Object>> agentsPourPoste(Long posteId, Integer employeId) {
         return jdbcTemplate.queryForList("""
             WITH cible AS (
-                SELECT p.id, p.service_id, s.direction_id,
+                SELECT p.id, p.service_id, p.division_id, s.direction_id,
                        (SELECT MIN(e.categorie_id) FROM affectation a JOIN employe e ON e.id = a.employe_id
                         WHERE a.poste_id = p.id AND a.date_fin IS NULL AND e.date_retraite IS NULL) AS categorie_min
                 FROM poste p JOIN service s ON s.id = p.service_id
@@ -280,8 +321,10 @@ public class PosteRepository {
             )
             SELECT e.id, e.nom, e.prenom, e.matricule, e.photo, te.nom AS type_emploi,
                    ca.code AS categorie, e.categorie_id, po.id AS poste_actuel_id, po.intitule AS poste,
-                   s.nom AS service, d.nom AS direction,
+                   s.nom AS service, d.nom AS direction, dva.nom AS division,
+                   COALESCE(po.division_id = cible.division_id, FALSE) AS meme_division,
                    COALESCE(s.id = cible.service_id, FALSE) AS meme_service,
+                   EXISTS (SELECT 1 FROM responsabilite r WHERE r.poste_id = po.id) AS poste_actuel_responsable,
                    COALESCE(s.direction_id = cible.direction_id, FALSE) AS meme_direction,
                    (SELECT c2.code FROM categorie c2 WHERE c2.id = cible.categorie_min) AS categorie_requise,
                    cible.categorie_min,
@@ -302,6 +345,7 @@ public class PosteRepository {
             CROSS JOIN employe e
             LEFT JOIN affectation a ON a.employe_id = e.id AND a.date_fin IS NULL
             LEFT JOIN poste po ON po.id = a.poste_id
+            LEFT JOIN division dva ON dva.id = po.division_id
             LEFT JOIN service s ON s.id = a.service_id
             LEFT JOIN direction d ON d.id = s.direction_id
             LEFT JOIN type_emploi te ON te.id = e.type_emploi_id

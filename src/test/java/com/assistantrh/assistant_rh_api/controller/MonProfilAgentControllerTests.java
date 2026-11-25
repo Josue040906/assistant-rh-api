@@ -38,11 +38,13 @@ class MonProfilAgentControllerTests {
                         "Gestionnaire",
                         "Service du Personnel",
                         "Administration",
+                        "Division de la Gestion des Carrières",
                         List.of(),
                         List.of(new ProfilAgentPersonnelDto.Diplome(
                                 "Licence", "Droit", "Université de Fianarantsoa",
                                 LocalDate.parse("2016-07-01"), "Bien", true)),
-                        java.util.Map.of("competences", List.of("Rédaction juridique"))
+                        java.util.Map.of("competences", List.of("Rédaction juridique")),
+                        List.of(java.util.Map.of("niveau", "SERVICE", "structure", "Service du Personnel"))
                 )
         );
 
@@ -52,6 +54,8 @@ class MonProfilAgentControllerTests {
                 .andExpect(jsonPath("$.nom").value("RAKOTO"))
                 .andExpect(jsonPath("$.email").value("faly@example.test"))
                 .andExpect(jsonPath("$.service").value("Service du Personnel"))
+                .andExpect(jsonPath("$.division").value("Division de la Gestion des Carrières"))
+                .andExpect(jsonPath("$.chefs[0].niveau").value("SERVICE"))
                 .andExpect(jsonPath("$.diplomes[0].domaine").value("Droit"))
                 .andExpect(jsonPath("$.competencesEtFormations.competences[0]").value("Rédaction juridique"))
                 .andExpect(jsonPath("$.cin").doesNotExist())

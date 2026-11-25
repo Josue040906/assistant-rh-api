@@ -16,13 +16,16 @@ public record ProfilAgentPersonnelDto(
         String poste,
         String service,
         String direction,
+        String division,
         List<EtapeCarriere> parcoursCarriere,
         List<Diplome> diplomes,
-        Map<String, Object> competencesEtFormations
+        Map<String, Object> competencesEtFormations,
+        List<Map<String, Object>> chefs
 ) {
     public ProfilAgentPersonnelDto {
         parcoursCarriere = List.copyOf(parcoursCarriere);
         diplomes = diplomes == null ? List.of() : List.copyOf(diplomes);
+        chefs = chefs == null ? List.of() : List.copyOf(chefs);
     }
 
     /** Un diplôme de l'agent, sans identifiant interne. */

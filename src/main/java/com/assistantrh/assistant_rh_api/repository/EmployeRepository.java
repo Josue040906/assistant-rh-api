@@ -54,6 +54,10 @@ public class EmployeRepository {
                 d.id AS direction_id,
                 d.nom AS direction,
 
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+
                 te.nom AS type_emploi,
                 e.date_retraite,
                 (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id
@@ -88,6 +92,9 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
 
             ORDER BY e.id
             """;
@@ -160,6 +167,10 @@ public class EmployeRepository {
 
                 d.id AS direction_id,
                 d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                dv.description AS description_division,
 
                 a.date_debut AS affectation_date_debut,
                 a.date_fin AS affectation_date_fin,
@@ -224,6 +235,11 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+
+            LEFT JOIN division dv
+
+                ON dv.id = p.division_id
 
             LEFT JOIN LATERAL (
                 SELECT
@@ -354,6 +370,10 @@ public class EmployeRepository {
 
                 d.id AS direction_id,
                 d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                dv.description AS description_division,
 
                 a.date_debut AS affectation_date_debut,
 
@@ -407,6 +427,11 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+
+            LEFT JOIN division dv
+
+                ON dv.id = p.division_id
 
             LEFT JOIN LATERAL (
                 SELECT
@@ -469,6 +494,10 @@ public class EmployeRepository {
 
                 d.id AS direction_id,
                 d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                dv.description AS description_division,
 
                 1.0 AS pertinence
 
@@ -495,6 +524,11 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+
+            LEFT JOIN division dv
+
+                ON dv.id = p.division_id
 
             WHERE LOWER(s.code) = LOWER(?)
 
@@ -530,6 +564,10 @@ public class EmployeRepository {
 
                 d.id AS direction_id,
                 d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                dv.description AS description_division,
 
                 GREATEST(
                     similarity(lower(e.nom), lower(?)),
@@ -567,6 +605,11 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+
+            LEFT JOIN division dv
+
+                ON dv.id = p.division_id
 
             WHERE
                 e.nom ILIKE ?
@@ -658,7 +701,11 @@ public class EmployeRepository {
                 s.description AS description_service,
 
                 d.id AS direction_id,
-                d.nom AS direction
+                d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                dv.description AS description_division
 
             FROM employe e
 
@@ -683,6 +730,11 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+
+            LEFT JOIN division dv
+
+                ON dv.id = p.division_id
 
             WHERE
                 LOWER(e.matricule) = LOWER(?)
@@ -992,6 +1044,10 @@ public class EmployeRepository {
 
                 d.id AS direction_id,
                 d.nom AS direction,
+                dv.id AS division_id,
+                dv.code AS code_division,
+                dv.nom AS division,
+                dv.description AS description_division,
 
                 a.date_debut AS affectation_date_debut,
                 a.reference_acte AS affectation_reference_acte,
@@ -1059,6 +1115,11 @@ public class EmployeRepository {
 
             LEFT JOIN direction d
                 ON d.id = s.direction_id
+
+
+            LEFT JOIN division dv
+
+                ON dv.id = p.division_id
 
             LEFT JOIN LATERAL (
                 SELECT

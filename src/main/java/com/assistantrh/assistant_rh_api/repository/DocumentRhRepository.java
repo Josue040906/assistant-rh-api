@@ -780,15 +780,30 @@ public class DocumentRhRepository {
     }
 
     /**
-     * La fonction d'un poste de décision, telle qu'une lettre la nomme : « Chef du
-     * Service du Personnel » ; un autre intitulé garde sa direction. Alias p, s, di.
+     * La fonction d'un poste, telle qu'une lettre la nomme : « Chef du Service du
+     * Personnel », « Chef de la Division du Contentieux », « Directeur, Direction
+     * Financière » ; un poste qui ne dirige rien garde son service. Alias p, s, di ;
+     * la structure dirigée vient de la vue responsabilite.
      */
     static final String FONCTION_POSTE = """
             CASE
                 WHEN p.id IS NULL THEN NULL
-                WHEN p.intitule ILIKE 'chef de service%' AND s.nom IS NOT NULL THEN 'Chef du ' || s.nom
-                ELSE p.intitule || COALESCE(', ' || COALESCE(di.nom, s.nom), '')
+                ELSE COALESCE(
+                    (SELECT CASE r.niveau
+                                WHEN 'SERVICE' THEN 'Chef du ' || r.structure
+                                WHEN 'DIVISION' THEN 'Chef de la ' || r.structure
+                                ELSE p.intitule || ', ' || r.structure END
+                     FROM responsabilite r WHERE r.poste_id = p.id LIMIT 1),
+                    p.intitule || COALESCE(', ' || COALESCE(s.nom, di.nom), ''))
             END""";
+
+    /** Un poste de décision : celui d'un directeur ou d'un chef de service (désigné). Alias p. */
+    static final String POSTE_DE_DECISION = """
+            EXISTS (SELECT 1 FROM responsabilite r WHERE r.poste_id = p.id AND r.niveau IN ('DIRECTION', 'SERVICE'))""";
+
+    /** Les directeurs avant les chefs de service. Alias p. */
+    static final String RANG_DECISION = """
+            (SELECT MIN(r.rang) FROM responsabilite r WHERE r.poste_id = p.id)""";
 
     /** Le titulaire actuel du poste p (prénom et nom), s'il y en a un. */
     static final String TITULAIRE_POSTE = """
@@ -798,16 +813,16 @@ public class DocumentRhRepository {
              ORDER BY a.date_debut DESC, a.id DESC
              LIMIT 1)""";
 
-    /** Les postes de décision (chefs de service, directeurs), leur fonction et leur titulaire. */
+    /** Les postes de décision (directeurs, chefs de service désignés), leur fonction et leur titulaire. */
     public List<Map<String, Object>> destinatairesPossibles() {
         return jdbcTemplate.queryForList("""
                 SELECT p.id AS poste_id, %1$s AS fonction, %2$s AS titulaire
                 FROM poste p
                 LEFT JOIN service s ON s.id = p.service_id
                 LEFT JOIN direction di ON di.id = s.direction_id
-                WHERE p.intitule ILIKE 'directeur%%' OR p.intitule ILIKE 'chef de service%%'
-                ORDER BY (p.intitule ILIKE 'directeur%%') DESC, 2
-                """.formatted(FONCTION_POSTE, TITULAIRE_POSTE));
+                WHERE %3$s
+                ORDER BY %4$s, 2
+                """.formatted(FONCTION_POSTE, TITULAIRE_POSTE, POSTE_DE_DECISION, RANG_DECISION));
     }
 
     /** Change le poste décideur d'un type de demande (null : aucun par défaut). */
@@ -819,9 +834,8 @@ public class DocumentRhRepository {
     /** Un poste de décision existe-t-il sous cet identifiant ? */
     public boolean estPosteDeDecision(Integer posteId) {
         Boolean existe = jdbcTemplate.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM poste
-                              WHERE id = ? AND (intitule ILIKE 'directeur%' OR intitule ILIKE 'chef de service%'))
-                """, Boolean.class, posteId);
+                SELECT EXISTS(SELECT 1 FROM poste p WHERE p.id = ? AND %s)
+                """.formatted(POSTE_DE_DECISION), Boolean.class, posteId);
         return Boolean.TRUE.equals(existe);
     }
 
@@ -906,25 +920,23 @@ public class DocumentRhRepository {
 
     /**
      * Les signataires possibles d'une décision : les agents en activité qui
-     * occupent un poste de directeur ou de chef de service, avec leur libellé
-     * prêt à afficher (« Nom — Poste, Service »).
+     * occupent le poste désigné d'un directeur ou d'un chef de service, avec leur
+     * libellé prêt à afficher (« Nom — Chef du Service du Personnel »).
      */
     public List<Map<String, Object>> signatairesPossibles() {
         return jdbcTemplate.queryForList("""
                 SELECT BTRIM(CONCAT_WS(' ', e.prenom, e.nom)) AS nom, p.intitule AS poste,
                        s.nom AS service, di.nom AS direction,
-                       CONCAT(BTRIM(CONCAT_WS(' ', e.prenom, e.nom)), ' — ', p.intitule,
-                              CASE WHEN p.intitule ILIKE 'directeur%' THEN COALESCE(', ' || di.nom, '')
-                                   ELSE COALESCE(', ' || s.nom, '') END) AS libelle
+                       CONCAT(BTRIM(CONCAT_WS(' ', e.prenom, e.nom)), ' — ', %1$s) AS libelle
                 FROM affectation a
                 JOIN employe e ON e.id = a.employe_id AND e.date_retraite IS NULL
                 JOIN poste p ON p.id = a.poste_id
                 JOIN service s ON s.id = a.service_id
                 LEFT JOIN direction di ON di.id = s.direction_id
                 WHERE a.date_fin IS NULL
-                  AND (p.intitule ILIKE 'directeur%' OR p.intitule ILIKE 'chef de service%')
-                ORDER BY (p.intitule ILIKE 'directeur%') DESC, di.nom, s.nom, e.nom
-                """);
+                  AND %2$s
+                ORDER BY %3$s, di.nom, s.nom, e.nom
+                """.formatted(FONCTION_POSTE, POSTE_DE_DECISION, RANG_DECISION));
     }
 
     /**

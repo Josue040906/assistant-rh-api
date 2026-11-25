@@ -86,6 +86,7 @@ class PosteReleveTests {
         ancien.put("deja_choisi_pour", "Chef de bureau");
         ancien.put("occupants_poste_actuel", 1);
         ancien.put("poste", "Chef de division");
+        ancien.put("poste_actuel_responsable", true);
         when(repository.agentsPourPoste(5L, null)).thenReturn(List.of(
                 agent(21, "VOISIN", false, aujourdhui.plusYears(20), 6), ancien));
         sansProfils();

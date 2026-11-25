@@ -47,6 +47,35 @@ public class ProfilAgentService {
         this.profilComplementaire = profilComplementaire;
     }
 
+    /** Les chefs désignés de l'agent (facultatif : absent dans les tests unitaires). */
+    private ResponsableService responsables;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setResponsables(ResponsableService responsables) {
+        this.responsables = responsables;
+    }
+
+    /**
+     * Les chefs de l'agent, du plus proche au plus haut : niveau (DIVISION, SERVICE,
+     * DIRECTION), structure dirigée, poste, et titulaire (vide : poste libre).
+     */
+    private List<Map<String, Object>> chefs(Integer employeId) {
+        if (responsables == null || employeId == null) {
+            return List.of();
+        }
+        return responsables.chefsDe(employeId).stream().map(chef -> {
+            Map<String, Object> ligne = new LinkedHashMap<>();
+            ligne.put("niveau", chef.get("niveau"));
+            ligne.put("structure", chef.get("structure"));
+            ligne.put("poste", chef.get("poste"));
+            ligne.put("titulaire", chef.get("employe_id") == null ? null
+                    : (java.util.Objects.toString(chef.get("prenom"), "") + " "
+                            + java.util.Objects.toString(chef.get("nom"), "")).strip());
+            ligne.put("matricule", chef.get("matricule"));
+            return ligne;
+        }).toList();
+    }
+
     /**
      * Retourne le profil détaillé d'un agent identifié par matricule ou nom.
      * Les données complémentaires sont chargées à partir de l'identifiant
@@ -111,6 +140,9 @@ public class ProfilAgentService {
         situationProfessionnelle.put("poste", details.get("poste"));
         situationProfessionnelle.put("service", details.get("service"));
         situationProfessionnelle.put("direction", details.get("direction"));
+        situationProfessionnelle.put("division", details.get("division"));
+        situationProfessionnelle.put("descriptionDivision", details.get("description_division"));
+        situationProfessionnelle.put("chefs", chefs(employeId));
         situationProfessionnelle.put("dateDebutAffectation", details.get("affectation_date_debut"));
         // Ce que fait le poste et le service, d'après les descriptions de l'organisation.
         situationProfessionnelle.put("descriptionPoste", details.get("description_poste"));
@@ -175,6 +207,7 @@ public class ProfilAgentService {
                 textValue(agent.get("poste")),
                 textValue(agent.get("service")),
                 textValue(agent.get("direction")),
+                textValue(agent.get("division")),
                 parcours,
                 diplomeRepository.findByEmployeId(employeId).stream()
                         .map(d -> new ProfilAgentPersonnelDto.Diplome(
@@ -185,7 +218,8 @@ public class ProfilAgentService {
                                 textValue(d.get("mention")),
                                 d.get("principal") instanceof Boolean principal ? principal : null))
                         .toList(),
-                competencesEtFormations(employeId)
+                competencesEtFormations(employeId),
+                chefs(employeId)
         );
     }
 

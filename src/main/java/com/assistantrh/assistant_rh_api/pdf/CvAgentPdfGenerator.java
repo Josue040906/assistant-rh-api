@@ -108,7 +108,7 @@ public class CvAgentPdfGenerator {
         texte.setPaddingLeft(cv.photo() == null ? 0 : 10);
         texte.setVerticalAlignment(Element.ALIGN_MIDDLE);
         texte.addElement(new Paragraph(nomComplet(agent), nom));
-        String poste = joindre(" · ", agent.get("poste"), agent.get("service"));
+        String poste = joindre(" · ", agent.get("poste"), agent.get("division"), agent.get("service"));
         if (!poste.isEmpty()) {
             Paragraph ligne = new Paragraph(poste, sousTitre);
             ligne.setSpacingBefore(2);

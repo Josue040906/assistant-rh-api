@@ -39,6 +39,7 @@ public class RechercheAgentAvanceeService {
              AND af.date_fin IS NULL
              AND af.date_debut <= CURRENT_DATE
             LEFT JOIN poste p ON p.id = af.poste_id
+            LEFT JOIN division dv ON dv.id = p.division_id
             LEFT JOIN service s ON s.id = af.service_id
             LEFT JOIN direction d ON d.id = s.direction_id
             LEFT JOIN type_emploi te ON te.id = e.type_emploi_id

@@ -11,6 +11,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -55,6 +56,17 @@ class PosteServiceTests {
 
         assertEquals("2 agents occupent ce poste : il lui faut au moins 2 places.",
                 assertThrows(IllegalArgumentException.class,
-                        () -> service.updatePoste(1L, "Poste", null, 3L, 1)).getMessage());
+                        () -> service.updatePoste(1L, "Poste", null, 3L, null, 1)).getMessage());
+    }
+
+    @Test
+    void unPosteDeChefDeDivisionResteDansSaDivision() {
+        Map<String, Object> existant = new HashMap<>(Map.of("id", 6, "nombre_places", 1, "service_id", 2,
+                "division_id", 3, "dirige_niveau", "DIVISION", "dirige_structure", "Division de la Gestion des Carrières"));
+        when(repository.findById(6L)).thenReturn(existant);
+
+        String message = assertThrows(IllegalArgumentException.class,
+                () -> service.updatePoste(6L, "Chef de division", null, 2L, 4L, 1)).getMessage();
+        assertTrue(message.contains("Division de la Gestion des Carrières"), message);
     }
 }

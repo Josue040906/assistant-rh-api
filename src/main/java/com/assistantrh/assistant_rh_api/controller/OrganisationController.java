@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,11 +24,12 @@ public class OrganisationController {
             @RequestParam(required = false) Long id,
             @RequestParam(required = false) Long directionId,
             @RequestParam(required = false) Long serviceId,
+            @RequestParam(required = false) Long divisionId,
             @RequestParam(required = false) String query
     ) {
         try {
             Object resultat = organisationService.executer(
-                    operation, id, directionId, serviceId, query
+                    operation, id, directionId, serviceId, divisionId, query
             );
             return ResponseEntity.ok(resultat);
         } catch (IllegalArgumentException e) {
@@ -39,5 +41,11 @@ public class OrganisationController {
             return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
                     .body(Map.of("message", e.getMessage()));
         }
+    }
+
+    /** L'organisation complète : directions, services, divisions, chefs, effectifs et places libres. */
+    @GetMapping("/structure")
+    public List<Map<String, Object>> structure() {
+        return organisationService.structure();
     }
 }

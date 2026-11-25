@@ -130,12 +130,6 @@ public class PosteService {
         return resultat.get(0);
     }
 
-    private static boolean posteDeResponsable(Object intitule) {
-        String texte = String.valueOf(intitule).strip().toLowerCase(java.util.Locale.FRENCH);
-        return texte.startsWith("chef") || texte.startsWith("directeur") || texte.startsWith("directrice")
-                || texte.startsWith("responsable");
-    }
-
     private static final java.time.format.DateTimeFormatter JOUR =
             java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -195,9 +189,12 @@ public class PosteService {
                         + (occupeDepuis != null ? " (" + occupeDepuis.getYear() + "–" + occupeJusquau.getYear() + ")" : ""));
             }
 
-            if (Boolean.TRUE.equals(ligne.get("meme_service"))) {
+            if (Boolean.TRUE.equals(ligne.get("meme_division"))) {
+                score += 45;
+                raisons.add("Même division");
+            } else if (Boolean.TRUE.equals(ligne.get("meme_service"))) {
                 score += 40;
-                raisons.add("Même service");
+                raisons.add("Même service" + (ligne.get("division") != null ? ", " + ligne.get("division") : ""));
             } else if (Boolean.TRUE.equals(ligne.get("meme_direction"))) {
                 score += 15;
                 raisons.add("Même direction, " + ligne.get("service"));
@@ -283,7 +280,7 @@ public class PosteService {
             // Seulement pour un poste de responsable : ailleurs, presque tous les postes n'ont qu'une place
             // et l'avertissement, présent partout, n'aiderait plus à choisir.
             if (ligne.get("poste") != null && ligne.get("occupants_poste_actuel") instanceof Number occupants
-                    && occupants.intValue() <= 1 && posteDeResponsable(ligne.get("poste"))) {
+                    && occupants.intValue() <= 1 && Boolean.TRUE.equals(ligne.get("poste_actuel_responsable"))) {
                 score -= 5;
                 attentions.add("Laisserait son poste actuel (" + ligne.get("poste") + ") sans titulaire");
             }
@@ -326,6 +323,7 @@ public class PosteService {
             String intitule,
             String description,
             Long serviceId,
+            Long divisionId,
             Integer nombrePlaces
     ) {
         validateIntitule(intitule);
@@ -335,6 +333,7 @@ public class PosteService {
                 intitule.trim(),
                 normalizeDescription(description),
                 serviceId,
+                divisionId,
                 places(nombrePlaces, 0)
         );
     }
@@ -344,6 +343,7 @@ public class PosteService {
             String intitule,
             String description,
             Long serviceId,
+            Long divisionId,
             Integer nombrePlaces
     ) {
         validateIntitule(intitule);
@@ -355,6 +355,7 @@ public class PosteService {
         if (existing == null) {
             return null;
         }
+        verifierRattachementDuResponsable(existing, serviceId, divisionId);
         int occupes = etatDesPostes(null, null).stream()
                 .filter(poste -> String.valueOf(id).equals(String.valueOf(poste.get("id"))))
                 .mapToInt(poste -> ((Number) poste.get("occupes")).intValue())
@@ -365,9 +366,35 @@ public class PosteService {
                 intitule.trim(),
                 normalizeDescription(description),
                 serviceId,
+                divisionId,
                 places(nombrePlaces == null ? ((Number) existing.getOrDefault("nombre_places", 1)).intValue()
                         : nombrePlaces, occupes)
         );
+    }
+
+    /**
+     * Un poste de responsable reste là où il dirige : le poste d'un chef de division
+     * dans sa division, celui d'un chef de service ou d'un directeur hors de toute
+     * division (et un chef de service dans son service). Pour le déplacer, retirer
+     * d'abord la désignation.
+     */
+    private static void verifierRattachementDuResponsable(Map<String, Object> existant, Long serviceId, Long divisionId) {
+        Object niveau = existant.get("dirige_niveau");
+        if (niveau == null) {
+            return;
+        }
+        boolean memeService = String.valueOf(serviceId).equals(String.valueOf(existant.get("service_id")));
+        boolean memeDivision = divisionId != null
+                && String.valueOf(divisionId).equals(String.valueOf(existant.get("division_id")));
+        boolean coherent = switch (String.valueOf(niveau)) {
+            case "DIVISION" -> memeService && memeDivision;
+            case "SERVICE" -> memeService && divisionId == null;
+            default -> divisionId == null;
+        };
+        if (!coherent) {
+            throw new IllegalArgumentException("Ce poste est celui du responsable de « " + existant.get("dirige_structure")
+                    + " » : il doit rester rattaché à cette structure. Retirez d'abord cette désignation.");
+        }
     }
 
     public boolean deletePoste(Long id) {

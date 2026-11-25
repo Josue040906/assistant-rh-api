@@ -90,6 +90,7 @@ final class RechercheAgentSchema {
             Map.entry("residence", Champ.de("lr.nom", Type.TEXTE)),
             Map.entry("poste", Champ.de("p.intitule", Type.TEXTE)),
             Map.entry("service", Champ.de("concat_ws(' ', s.code, s.nom)", Type.TEXTE)),
+            Map.entry("division", Champ.de("concat_ws(' ', dv.code, dv.nom)", Type.TEXTE)),
             Map.entry("direction", Champ.de("d.nom", Type.TEXTE)),
             Map.entry("categorie", Champ.de("c.code", Type.CODE)),
             Map.entry("corps", Champ.de("concat_ws(' ', co.code, co.libelle)", Type.TEXTE)),
