@@ -19,7 +19,7 @@ public class ResponsableRepository {
             LEFT JOIN LATERAL (
                 SELECT e.id, e.matricule, e.nom, e.prenom, e.photo
                 FROM affectation a JOIN employe e ON e.id = a.employe_id
-                WHERE a.poste_id = r.poste_id AND a.date_fin IS NULL AND e.date_retraite IS NULL
+                WHERE a.poste_id = r.poste_id AND a.date_fin IS NULL AND agent_en_activite(e.id)
                 ORDER BY a.date_debut DESC, a.id DESC
                 LIMIT 1
             ) t ON TRUE
@@ -128,6 +128,18 @@ public class ResponsableRepository {
     }
 
     /** Désigne (ou retire, posteId null) le poste du responsable de cette structure. */
+    /** « Hasina RAKOTO (stagiaire) » : un occupant actuel du poste qui ne peut pas diriger, s'il y en a un. */
+    public java.util.Optional<String> occupantNePouvantDiriger(Long posteId) {
+        return jdbcTemplate.queryForList("""
+                SELECT concat_ws(' ', e.prenom, e.nom) || ' (' || lower(te.nom) || ')'
+                FROM affectation a
+                JOIN employe e ON e.id = a.employe_id
+                JOIN type_emploi te ON te.id = e.type_emploi_id
+                WHERE a.poste_id = ? AND a.date_fin IS NULL AND NOT te.peut_diriger
+                LIMIT 1
+                """, String.class, posteId).stream().findFirst();
+    }
+
     public boolean designer(String table, Long id, Long posteId) {
         return jdbcTemplate.update(
                 "UPDATE " + table(table) + " SET responsable_poste_id = ? WHERE id = ?", posteId, id) == 1;

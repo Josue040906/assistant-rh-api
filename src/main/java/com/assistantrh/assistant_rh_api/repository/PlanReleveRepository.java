@@ -58,7 +58,7 @@ public class PlanReleveRepository {
     /** L'agent est-il en activité, et titulaire de ce poste ? (existe, titulaire) */
     public Map<String, Object> situationAgent(Integer employeId, Integer posteId) {
         return jdbcTemplate.queryForMap("""
-                SELECT EXISTS(SELECT 1 FROM employe WHERE id = ? AND date_retraite IS NULL) AS actif,
+                SELECT EXISTS(SELECT 1 FROM employe WHERE id = ? AND agent_en_activite(id)) AS actif,
                        EXISTS(SELECT 1 FROM affectation WHERE employe_id = ? AND poste_id = ? AND date_fin IS NULL) AS titulaire,
                        EXISTS(SELECT 1 FROM poste WHERE id = ?) AS poste_existe
                 """, employeId, employeId, posteId, posteId);

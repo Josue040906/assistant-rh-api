@@ -32,7 +32,9 @@ public class DemandeMutationPdfTemplate {
                 document.donnees().get("dateEffetSouhaitee")
         );
         String motif = valeur(document.donnees().get("motif"));
+        Object divisionSouhaitee = situationDemandee.get("division");
         String texte = "J'ai l'honneur de solliciter ma mutation vers "
+                + (divisionSouhaitee == null ? "" : "la division " + divisionSouhaitee + ", ")
                 + valeur(situationDemandee.get("service"))
                 + ", " + valeur(situationDemandee.get("direction"))
                 + ", au poste de " + valeur(situationDemandee.get("poste"))
@@ -43,7 +45,7 @@ public class DemandeMutationPdfTemplate {
         texte += "\n\nMotif : " + motif;
 
         return new PdfDocumentContent(
-                "MINISTERE DE L'ECONOMIE ET FINANCES",
+                "MINISTERE DE L'ECONOMIE ET DES FINANCES",
                 "Fitiavana tanindrazana fandrosoana",
                 "DEMANDE DE MUTATION",
                 document.referenceDocument(),
@@ -69,6 +71,10 @@ public class DemandeMutationPdfTemplate {
                                 valeur(situationActuelle.get("service"))
                         ),
                         new PdfDocumentField(
+                                "Division actuelle",
+                                division(situationActuelle)
+                        ),
+                        new PdfDocumentField(
                                 "Poste actuel",
                                 valeur(situationActuelle.get("poste"))
                         ),
@@ -83,6 +89,10 @@ public class DemandeMutationPdfTemplate {
                         new PdfDocumentField(
                                 "Service souhaité",
                                 valeur(situationDemandee.get("service"))
+                        ),
+                        new PdfDocumentField(
+                                "Division souhaitée",
+                                division(situationDemandee)
                         ),
                         new PdfDocumentField(
                                 "Poste souhaité",
@@ -122,6 +132,15 @@ public class DemandeMutationPdfTemplate {
             return "Non renseigné";
         }
         return LocalDate.parse(valeur.toString()).format(FORMAT_DATE);
+    }
+
+    /** La division, ou « Aucune » pour un poste rattaché directement au service (chef de service, directeur). */
+    private String division(Map<String, Object> situation) {
+        Object division = situation.get("division");
+        if (division != null && !division.toString().isBlank()) {
+            return division.toString();
+        }
+        return situation.get("poste") == null ? "Non précisé" : "Aucune (poste rattaché au service)";
     }
 
     private String valeur(Object valeur) {

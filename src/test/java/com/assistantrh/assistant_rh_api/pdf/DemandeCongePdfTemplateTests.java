@@ -55,7 +55,7 @@ class DemandeCongePdfTemplateTests {
 
         PdfDocumentContent contenu = template.creer(document, agent);
 
-        assertEquals("MINISTERE DE L'ECONOMIE ET FINANCES", contenu.administration());
+        assertEquals("MINISTERE DE L'ECONOMIE ET DES FINANCES", contenu.administration());
         assertEquals("Fitiavana tanindrazana fandrosoana", contenu.devise());
         assertEquals("DEMANDE DE CONG\u00c9", contenu.titre());
         assertEquals("Chef du Service du Personnel", contenu.destinataire());

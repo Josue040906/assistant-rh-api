@@ -69,6 +69,10 @@ public class DemandeApplicabiliteService {
      * typeCode, agent, données de la demande et date d'effet (demandée ou accordée) ;
      * documentId : la demande elle-même, à ne pas compter contre elle (congé), ou null.
      */
+    private static final java.util.Map<String, String> MOTIFS_DEPART = java.util.Map.of(
+            "DEMISSION", "démission", "FIN_CONTRAT", "fin de contrat", "DETACHEMENT", "détachement",
+            "DISPONIBILITE", "mise en disponibilité", "LICENCIEMENT", "licenciement", "DECES", "décès");
+
     public Optional<String> empechement(String typeCode, Integer employeId, Map<String, Object> donnees,
                                         LocalDate dateEffet, Long documentId) {
         if (employeId == null) {
@@ -77,6 +81,15 @@ public class DemandeApplicabiliteService {
         Optional<LocalDate> retraite = retraiteRepository.dateRetraite(employeId);
         if (retraite.isPresent()) {
             return Optional.of("L'agent est parti à la retraite le " + retraite.get().format(JOUR) + ".");
+        }
+        // Un agent qui a quitté le service (démission, disponibilité, décès…) n'a plus de demande possible.
+        Optional<java.util.Map<String, Object>> depart = retraiteRepository.departHorsRetraite(employeId);
+        if (depart.isPresent()) {
+            Object date = depart.get().get("date_depart");
+            LocalDate jour = date instanceof java.sql.Date sql ? sql.toLocalDate() : date instanceof LocalDate d ? d : null;
+            String motif = MOTIFS_DEPART.getOrDefault(String.valueOf(depart.get().get("motif")), "départ");
+            return Optional.of("L'agent a quitté le service" + (jour == null ? "" : " le " + jour.format(JOUR))
+                    + " (" + motif + ").");
         }
         Optional<String> double_ = demandeEnDouble(typeCode, employeId, donnees, documentId);
         if (double_.isPresent()) {

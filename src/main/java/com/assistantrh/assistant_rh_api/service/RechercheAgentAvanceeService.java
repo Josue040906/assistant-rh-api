@@ -67,6 +67,9 @@ public class RechercheAgentAvanceeService {
         this.mapper = mapper;
     }
 
+    private static final java.util.regex.Pattern PORTE_SUR_LE_DEPART = java.util.regex.Pattern.compile(
+            "\"(situation|date_depart|motif_depart|date_retraite)\"");
+
     public Resultat rechercher(String queryJson, String resultMode) {
         if (queryJson == null || queryJson.isBlank() || queryJson.length() > 12000) {
             throw new IllegalArgumentException("criteriaJson est obligatoire (12 000 caractères maximum).");
@@ -98,6 +101,12 @@ public class RechercheAgentAvanceeService {
         // Une liste d'agents exige un critère ; un total ou une répartition peut porter sur tous.
         if (mode.equals("LIST") && !query.hasPositiveCriterion()) {
             throw new IllegalArgumentException("Au moins un critère positif dans must ou should est obligatoire.");
+        }
+        // « Les agents » sont ceux en activité : les agents partis (retraite, démission…) ne
+        // comptent que si la requête porte sur le départ (situation, date ou motif de départ).
+        if (!PORTE_SUR_LE_DEPART.matcher(queryJson).find()) {
+            query = new Compiled("(" + query.sql() + ") AND agent_en_activite(e.id)", query.arguments(),
+                    query.scoreExpressions(), query.scoreArguments(), query.hasPositiveCriterion(), query.explications());
         }
 
         int limit = integer(root.getOrDefault("limit", DEFAULT_LIMIT), "limit");

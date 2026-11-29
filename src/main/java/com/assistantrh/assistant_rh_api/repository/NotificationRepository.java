@@ -337,7 +337,7 @@ public class NotificationRepository {
                 SELECT e.id AS employe_id, e.matricule, e.nom, e.prenom, duree.annees,
                        (e.date_embauche + MAKE_INTERVAL(years => duree.annees))::date AS date_possible
                 FROM employe e CROSS JOIN duree
-                WHERE e.date_retraite IS NULL AND e.date_embauche IS NOT NULL
+                WHERE agent_en_activite(e.id) AND e.date_embauche IS NOT NULL
                   AND (e.date_embauche + MAKE_INTERVAL(years => duree.annees))::date
                       BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '6 months')::date
             ),

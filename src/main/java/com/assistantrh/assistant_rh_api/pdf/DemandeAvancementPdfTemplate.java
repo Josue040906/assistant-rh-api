@@ -48,13 +48,13 @@ public class DemandeAvancementPdfTemplate {
         }
 
         return new PdfDocumentContent(
-                "MINISTERE DE L'ECONOMIE ET FINANCES",
+                "MINISTERE DE L'ECONOMIE ET DES FINANCES",
                 "Fitiavana tanindrazana fandrosoana",
                 "DEMANDE D'AVANCEMENT",
                 document.referenceDocument(),
                 agent.nomComplet(),
                 agent.matricule(),
-                agent.service(),
+                agent.serviceEtDivision(),
                 agent.poste(),
                 document.destinataire(),
                 "Demande d'avancement",

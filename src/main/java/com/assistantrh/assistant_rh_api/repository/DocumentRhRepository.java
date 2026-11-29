@@ -137,10 +137,13 @@ public class DocumentRhRepository {
                     s.id AS service_id,
                     s.nom AS service,
                     s.direction_id,
-                    d.nom AS direction
+                    d.nom AS direction,
+                    dv.id AS division_id,
+                    dv.nom AS division
                 FROM poste p
                 JOIN service s ON s.id = p.service_id
                 LEFT JOIN direction d ON d.id = s.direction_id
+                LEFT JOIN division dv ON dv.id = p.division_id
                 WHERE p.id = ?
                 """,
                 id
@@ -584,6 +587,7 @@ public class DocumentRhRepository {
                 a.service_id,
                 s.code AS code_service,
                 s.nom AS service,
+                dv.nom AS division,
 
                 dir.id AS direction_id,
                 dir.nom AS direction
@@ -618,6 +622,9 @@ public class DocumentRhRepository {
             LEFT JOIN direction dir
                 ON dir.id = s.direction_id
 
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
+
             WHERE
                 d.reference_document ILIKE ?
                 OR d.objet ILIKE ?
@@ -634,6 +641,7 @@ public class DocumentRhRepository {
                 OR p.intitule ILIKE ?
                 OR s.code ILIKE ?
                 OR s.nom ILIKE ?
+                OR dv.nom ILIKE ?
                 OR dir.nom ILIKE ?
 
             ORDER BY
@@ -641,23 +649,12 @@ public class DocumentRhRepository {
                 d.id DESC
             """;
 
-        return jdbcTemplate.queryForList(
-                sql,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern,
-                pattern
-        );
+        // Le même motif pour chaque critère : autant de valeurs que de « ? ».
+        Object[] motifs = java.util.Collections.nCopies(
+                (int) sql.chars().filter(caractere -> caractere == '?').count(), pattern).toArray();
+        return jdbcTemplate.queryForList(sql, motifs);
     }
+
 
     public List<Map<String, Object>> findByAgentId(Long employeId) {
 
@@ -747,6 +744,19 @@ public class DocumentRhRepository {
                 );
 
         return Boolean.TRUE.equals(result);
+    }
+
+    /**
+     * Le plus grand numéro de référence déjà donné cette année (DOC-AAAA-NNNNN), 0 s'il n'y en a pas.
+     * La numérotation repart à 1 chaque année et ne réutilise jamais un numéro.
+     */
+    public long dernierNumeroDeLAnnee(int annee) {
+        Long numero = jdbcTemplate.queryForObject("""
+            SELECT COALESCE(MAX(CAST(split_part(reference_document, '-', 3) AS BIGINT)), 0)
+            FROM document
+            WHERE reference_document ~ ('^DOC-' || ? || '-[0-9]+$')
+            """, Long.class, String.valueOf(annee));
+        return numero == null ? 0 : numero;
     }
 
     public long countDocuments() {
@@ -929,7 +939,7 @@ public class DocumentRhRepository {
                        s.nom AS service, di.nom AS direction,
                        CONCAT(BTRIM(CONCAT_WS(' ', e.prenom, e.nom)), ' — ', %1$s) AS libelle
                 FROM affectation a
-                JOIN employe e ON e.id = a.employe_id AND e.date_retraite IS NULL
+                JOIN employe e ON e.id = a.employe_id AND agent_en_activite(e.id)
                 JOIN poste p ON p.id = a.poste_id
                 JOIN service s ON s.id = a.service_id
                 LEFT JOIN direction di ON di.id = s.direction_id

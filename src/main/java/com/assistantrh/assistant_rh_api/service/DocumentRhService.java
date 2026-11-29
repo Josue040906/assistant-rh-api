@@ -698,6 +698,8 @@ public class DocumentRhService {
             situationDemandee.put("service", null);
         }
 
+        // La division se déduit du poste souhaité (le plus bas niveau de l'organigramme).
+        situationDemandee.put("division", poste == null ? null : poste.get("division"));
         situationDemandee.put(
                 "posteId",
                 poste == null ? null : poste.get("id")
@@ -718,6 +720,7 @@ public class DocumentRhService {
         situationActuelle.put("direction", agent.direction());
         situationActuelle.put("serviceId", agent.serviceId());
         situationActuelle.put("service", agent.service());
+        situationActuelle.put("division", agent.division());
         situationActuelle.put("posteId", agent.posteId());
         situationActuelle.put("poste", agent.poste());
         situationActuelle.put("lieuTravail", agent.lieuTravail());
@@ -1096,6 +1099,12 @@ public class DocumentRhService {
         if (statut == null || statut.isBlank()) {
             return getAllDocuments();
         }
+        if ("BLOQUE".equalsIgnoreCase(statut.trim())) {
+            // Créées ou acceptées, mais qui ne peuvent plus produire leur effet.
+            return getAllDocuments().stream()
+                    .filter(document -> document.get("empechement") != null)
+                    .toList();
+        }
         if ("APPLICABLE".equalsIgnoreCase(statut.trim())) {
             return getAllDocuments().stream()
                     .filter(document -> Boolean.TRUE.equals(document.get("applicable")))
@@ -1186,13 +1195,12 @@ public class DocumentRhService {
 
     private String genererReference() {
 
-        long prochainNumero =
-                documentRhRepository.countDocuments()
-                        + 1;
+        int annee = Year.now().getValue();
+        long prochainNumero = documentRhRepository.dernierNumeroDeLAnnee(annee) + 1;
 
         return String.format(
                 "DOC-%d-%05d",
-                Year.now().getValue(),
+                annee,
                 prochainNumero
         );
     }

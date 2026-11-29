@@ -38,13 +38,13 @@ public class DemandeRetraitePdfTemplate {
         }
 
         return new PdfDocumentContent(
-                "MINISTERE DE L'ECONOMIE ET FINANCES",
+                "MINISTERE DE L'ECONOMIE ET DES FINANCES",
                 "Fitiavana tanindrazana fandrosoana",
                 "DEMANDE DE RETRAITE",
                 document.referenceDocument(),
                 agent.nomComplet(),
                 agent.matricule(),
-                valeurOuNonRenseignee(agent.service()),
+                valeurOuNonRenseignee(agent.serviceEtDivision()),
                 valeurOuNonRenseignee(agent.poste()),
                 document.destinataire(),
                 "Demande de retraite",
@@ -57,7 +57,7 @@ public class DemandeRetraitePdfTemplate {
                         ),
                         new PdfDocumentField(
                                 "Service",
-                                valeurOuNonRenseignee(agent.service())
+                                valeurOuNonRenseignee(agent.serviceEtDivision())
                         ),
                         new PdfDocumentField(
                                 "Direction",

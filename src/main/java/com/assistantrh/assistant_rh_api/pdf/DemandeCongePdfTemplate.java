@@ -37,13 +37,13 @@ public class DemandeCongePdfTemplate {
                 + "pour la période indiquée ci-dessous.";
 
         return new PdfDocumentContent(
-                "MINISTERE DE L'ECONOMIE ET FINANCES",
+                "MINISTERE DE L'ECONOMIE ET DES FINANCES",
                 "Fitiavana tanindrazana fandrosoana",
                 "DEMANDE DE CONG\u00c9",
                 document.referenceDocument(),
                 agent.nomComplet(),
                 agent.matricule(),
-                agent.service(),
+                agent.serviceEtDivision(),
                 agent.poste(),
                 document.destinataire(),
                 "Demande de cong\u00e9",

@@ -33,6 +33,7 @@ public class ActiviteService {
             Map.entry("REFUS_DOCUMENT", "REFUS"),
             Map.entry("CONGE", "MODIFICATION"),
             Map.entry("RETRAITE", "MODIFICATION"),
+            Map.entry("DEPART", "MODIFICATION"),
             Map.entry("TITULARISATION", "MODIFICATION"),
             Map.entry("APPROBATION_COMPTE", "VALIDATION"),
             Map.entry("REFUS_COMPTE", "REFUS"),

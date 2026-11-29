@@ -102,7 +102,7 @@ public class MessageAgentRepository {
                 JOIN echelon ec ON ec.id = hc.echelon_id
                 JOIN employe e ON e.id = hc.employe_id
                 WHERE hc.date_fin IS NULL AND hc.date_debut <= CURRENT_DATE AND ec.duree_min > 0
-                  AND e.date_retraite IS NULL
+                  AND agent_en_activite(e.id)
                   AND """ + SituationCarriereRepository.DATE_ANCIENNETE_ECHELON + """
                        <= (CURRENT_DATE + INTERVAL '1 month')::date
                 """);
@@ -113,7 +113,7 @@ public class MessageAgentRepository {
         return jdbcTemplate.queryForList("""
                 SELECT e.id AS employe_id, (e.date_embauche + MAKE_INTERVAL(years => ?))::date AS date_possible
                 FROM employe e
-                WHERE e.date_retraite IS NULL AND e.date_embauche IS NOT NULL
+                WHERE agent_en_activite(e.id) AND e.date_embauche IS NOT NULL
                   AND (e.date_embauche + MAKE_INTERVAL(years => ?))::date
                       BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '6 months')::date
                 """, anneesRequises, anneesRequises);

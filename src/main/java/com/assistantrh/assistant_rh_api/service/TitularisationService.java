@@ -61,15 +61,26 @@ public class TitularisationService {
                 ? List.of() : situationRepository.findGradesDuParcours("FONCTIONNAIRE", categorieId);
         Integer indiceActuel = situation.map(s -> entier(s.get("indice"))).orElse(null);
 
+        // La titularisation vient après la durée minimale du grade actuel (une donnée de la
+        // grille, par exemple 1 an pour le stage) : jamais avant d'avoir accompli ce temps.
+        LocalDate possibleLe = situation
+                .filter(s -> s.get("date_debut") != null && s.get("duree_min") instanceof Number)
+                .map(s -> date(s.get("date_debut")).plusYears(((Number) s.get("duree_min")).longValue()))
+                .orElse(null);
+
         String raison = null;
         if ("Fonctionnaire".equals(employe.get("type_emploi"))) {
             raison = "L'agent est déjà fonctionnaire.";
-        } else if (employe.get("date_retraite") != null) {
-            raison = "L'agent est parti à la retraite.";
+        } else if (employe.get("date_depart") != null) {
+            raison = "L'agent a quitté le service.";
         } else if (situation.isEmpty()) {
             raison = "L'agent n'a pas de situation de carrière en cours.";
         } else if (options.isEmpty()) {
             raison = "La catégorie de l'agent n'a pas de grade de fonctionnaire dans la grille indiciaire.";
+        } else if (possibleLe != null && possibleLe.isAfter(LocalDate.now())) {
+            raison = "La durée minimale du grade " + situation.get().get("grade_code") + " ("
+                    + situation.get().get("duree_min") + " an" + (((Number) situation.get().get("duree_min")).intValue() > 1 ? "s" : "")
+                    + ") n'est pas encore accomplie : titularisation possible à partir du " + possibleLe.format(JOUR) + ".";
         }
 
         Map<String, Object> actuelle = new LinkedHashMap<>();
@@ -86,6 +97,7 @@ public class TitularisationService {
         resultat.put("employeId", employeId);
         resultat.put("typeEmploi", employe.get("type_emploi"));
         resultat.put("possible", raison == null);
+        resultat.put("possibleLe", possibleLe);
         resultat.put("raison", raison);
         resultat.put("situationActuelle", actuelle);
         resultat.put("options", options);
@@ -122,6 +134,10 @@ public class TitularisationService {
             throw new IllegalArgumentException("La date d'effet doit suivre le début de la situation actuelle ("
                     + debutActuel.format(JOUR) + ").");
         }
+        if (analyse.get("possibleLe") instanceof LocalDate possibleLe && dateEffet.isBefore(possibleLe)) {
+            throw new IllegalArgumentException("La durée minimale du grade actuel n'est accomplie que le "
+                    + possibleLe.format(JOUR) + " : la titularisation ne peut pas prendre effet avant.");
+        }
         Integer historiqueAvant = entier(situation.get("historique_id"));
         Integer categorieId = entier(situation.get("categorie_id"));
         if (situationRepository.fermerSituation(historiqueAvant, Date.valueOf(dateEffet.minusDays(1))) != 1
@@ -151,5 +167,12 @@ public class TitularisationService {
             return nombre.intValue();
         }
         return valeur == null ? null : Integer.valueOf(valeur.toString());
+    }
+
+    private static LocalDate date(Object valeur) {
+        if (valeur instanceof LocalDate jour) {
+            return jour;
+        }
+        return valeur instanceof java.sql.Date sql ? sql.toLocalDate() : LocalDate.parse(String.valueOf(valeur));
     }
 }

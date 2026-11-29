@@ -161,6 +161,11 @@ public class SituationCarriereService {
         return situationCarriereRepository.findHistorique(employeId);
     }
 
+    /** Le parcours de l'agent dans le format de l'analyse de carrière (aussi pour un agent parti). */
+    public List<Map<String, Object>> historiqueFormate(Integer employeId) {
+        return obtenirHistorique(employeId).stream().map(this::formaterEntreeHistorique).toList();
+    }
+
     public List<Map<String, Object>> listerGrades() {
         return situationCarriereRepository.findGradesParParcours();
     }

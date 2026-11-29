@@ -108,6 +108,11 @@ final class RechercheAgentSchema {
             Map.entry("date_naissance", Champ.de("e.date_naissance", Type.DATE)),
             Map.entry("date_embauche", Champ.de("e.date_embauche", Type.DATE)),
             Map.entry("date_retraite", Champ.de("e.date_retraite", Type.DATE)),
+            // EN_ACTIVITE ou PARTI : une seule définition, la fonction agent_en_activite.
+            Map.entry("situation", Champ.de(
+                    "CASE WHEN agent_en_activite(e.id) THEN 'EN_ACTIVITE' ELSE 'PARTI' END", Type.CODE)),
+            Map.entry("date_depart", Champ.de("(SELECT dp.date_depart FROM depart_agent dp WHERE dp.employe_id = e.id)", Type.DATE)),
+            Map.entry("motif_depart", Champ.de("(SELECT dp.motif FROM depart_agent dp WHERE dp.employe_id = e.id)", Type.CODE)),
             Map.entry("en_conge_jusquau", Champ.de("(SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin)", Type.DATE)),
             Map.entry("solde_conge", Champ.de(com.assistantrh.assistant_rh_api.repository.CongeRepository.SOLDE_CONGE, Type.NOMBRE)),
             Map.entry("date_anciennete_echelon", Champ.de(

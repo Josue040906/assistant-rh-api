@@ -67,8 +67,11 @@ public class ReleveService {
     }
 
     /** Les postes à risque élevé, sur deux ans, qui n'ont encore aucun successeur désigné. */
+    /** La période sur laquelle le point du jour compte les postes à risque sans successeur. */
+    public static final int HORIZON_RISQUE_ANNEES = 2;
+
     public int postesARisqueSansReleve() {
-        Object nombre = ((Map<?, ?>) tableau(2).get("chiffres")).get("risque_eleve_sans_releve");
+        Object nombre = ((Map<?, ?>) tableau(HORIZON_RISQUE_ANNEES).get("chiffres")).get("risque_eleve_sans_releve");
         return nombre instanceof Number n ? n.intValue() : 0;
     }
 

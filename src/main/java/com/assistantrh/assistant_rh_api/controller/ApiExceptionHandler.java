@@ -72,6 +72,18 @@ public class ApiExceptionHandler {
                 ));
     }
 
+    @ExceptionHandler(com.assistantrh.assistant_rh_api.service.PosteAmbiguException.class)
+    public ResponseEntity<Map<String, Object>> gererPosteAmbigu(
+            com.assistantrh.assistant_rh_api.service.PosteAmbiguException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "code", "POSTE_AMBIGU",
+                        "message", exception.getMessage(),
+                        "candidats", exception.getCandidats()
+                ));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> gererRequeteInvalide(
             IllegalArgumentException exception

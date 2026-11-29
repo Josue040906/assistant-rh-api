@@ -96,6 +96,27 @@ class OrganisationServiceTests {
     }
 
     @Test
+    void lesServicesSansDirectionFormentLeGroupeDesServicesNonRattaches() {
+        when(repository.structureDirections()).thenReturn(List.of(
+                new java.util.HashMap<>(Map.of("id", 1, "nom", "Direction A"))));
+        Map<String, Object> communication = new java.util.HashMap<>(Map.of("id", 9, "code", "SCOM",
+                "nom", "Service de la Communication"));
+        communication.put("direction_id", null);
+        when(repository.structureServices()).thenReturn(List.of(communication));
+        when(repository.structureDivisions()).thenReturn(List.of());
+        when(repository.structurePostes()).thenReturn(List.of());
+
+        List<Map<String, Object>> arbre = service.structure();
+
+        assertEquals(2, arbre.size());
+        assertEquals(false, arbre.get(0).get("non_rattache"));
+        assertEquals(true, arbre.get(1).get("non_rattache"));
+        assertEquals("Services non rattachés", arbre.get(1).get("nom"));
+        assertEquals(1, ((List<?>) arbre.get(1).get("services")).size());
+        assertTrue(((List<?>) arbre.get(0).get("services")).isEmpty());
+    }
+
+    @Test
     void compteLesPostesEnTransmettantLesFiltresDirectionEtService() {
         when(repository.compterPostes(3L, null)).thenReturn(8L);
 

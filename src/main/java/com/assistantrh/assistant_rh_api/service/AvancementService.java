@@ -155,7 +155,9 @@ public class AvancementService {
                         + actuelle.get("classeLibelle")
                         + ", échelon "
                         + actuelle.get("echelonOrdre")
-                        + " vers l'échelon "
+                        + " vers "
+                        + suivante.get("classeLibelle")
+                        + ", échelon "
                         + suivante.get("echelonOrdre")
                         + " à compter du "
                         + dateEffet
@@ -180,8 +182,13 @@ public class AvancementService {
         Long dureeMois = dureeAnnees == null ? null : dureeAnnees * 12;
         Integer classeId = convertirEnInteger(situation.get("classe_id"));
         Integer echelonOrdre = convertirEnInteger(situation.get("echelon_ordre"));
+        // Le grade suivant, comme dans l'analyse de carrière : l'échelon suivant de la classe,
+        // sinon le premier échelon de la classe suivante du même parcours (ordre des données).
         Optional<Map<String, Object>> next =
-                situationRepository.findEchelonSuivant(classeId, echelonOrdre);
+                situationRepository.findEchelonSuivant(classeId, echelonOrdre)
+                        .or(() -> situationRepository.findClasseSuivante(classeId)
+                                .flatMap(classe -> situationRepository.findPremierEchelon(
+                                        convertirEnInteger(classe.get("id")))));
 
         List<String> motifs = new ArrayList<>();
         if (dureeMois == null) {
@@ -191,7 +198,7 @@ public class AvancementService {
                     + " mois dans l'échelon actuel n'est pas atteinte.");
         }
         if (next.isEmpty()) {
-            motifs.add("Aucun échelon suivant n'existe dans la classe actuelle.");
+            motifs.add("Aucun grade suivant n'existe dans ce parcours.");
         }
         boolean eligible = dureeMois != null
                 && moisEcoules >= dureeMois

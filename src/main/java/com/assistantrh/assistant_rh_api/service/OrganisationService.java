@@ -101,8 +101,19 @@ public class OrganisationService {
         List<Map<String, Object>> divisions = repository.structureDivisions();
         List<Map<String, Object>> services = repository.structureServices();
         List<Map<String, Object>> resultat = new ArrayList<>();
-        for (Map<String, Object> direction : repository.structureDirections()) {
+        List<Map<String, Object>> directions = new ArrayList<>(repository.structureDirections());
+        // Les services rattachés à aucune direction forment un groupe à part, au niveau des directions.
+        if (services.stream().anyMatch(service -> service.get("direction_id") == null)) {
+            Map<String, Object> groupe = new LinkedHashMap<>();
+            groupe.put("id", null);
+            groupe.put("nom", "Services non rattachés");
+            groupe.put("description", "Services rattachés directement au ministère, hors de toute direction.");
+            groupe.put("responsable_poste_id", null);
+            directions.add(groupe);
+        }
+        for (Map<String, Object> direction : directions) {
             Map<String, Object> noeudDirection = noeud(direction, postes);
+            noeudDirection.put("non_rattache", direction.get("id") == null);
             List<Map<String, Object>> noeudsServices = new ArrayList<>();
             int effectifDirection = 0;
             int placesLibresDirection = 0;

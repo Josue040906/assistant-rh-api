@@ -132,7 +132,7 @@ public class OrganisationRepository {
 
     public List<Map<String, Object>> obtenirHierarchie(Long directionId) {
         return jdbcTemplate.queryForList("""
-                SELECT d.id AS direction_id, d.nom AS direction,
+                SELECT d.id AS direction_id, COALESCE(d.nom, 'Services non rattachés') AS direction,
                        s.id AS service_id, s.code AS code_service,
                        s.nom AS service,
                        dv.id AS division_id, dv.nom AS division,
@@ -142,13 +142,13 @@ public class OrganisationRepository {
                            AND (a.date_fin IS NULL OR a.date_fin >= CURRENT_DATE)
                            THEN a.employe_id END) AS nombre_titulaires_actuels
                 FROM direction d
-                LEFT JOIN service s ON s.direction_id = d.id
+                FULL JOIN service s ON s.direction_id = d.id
                 LEFT JOIN poste p ON p.service_id = s.id
                 LEFT JOIN division dv ON dv.id = p.division_id
                 LEFT JOIN affectation a ON a.poste_id = p.id AND a.service_id = s.id
                 WHERE (CAST(? AS BIGINT) IS NULL OR d.id = ?)
                 GROUP BY d.id, d.nom, s.id, s.code, s.nom, dv.id, dv.nom, p.id, p.intitule
-                ORDER BY d.nom, s.nom, dv.nom NULLS FIRST, p.intitule
+                ORDER BY d.nom NULLS LAST, s.nom, dv.nom NULLS FIRST, p.intitule
                 """, directionId, directionId);
     }
 
@@ -167,7 +167,7 @@ public class OrganisationRepository {
                 LEFT JOIN direction d ON d.id = s.direction_id
                 LEFT JOIN division dv ON dv.id = r.division_id
                 LEFT JOIN affectation a ON a.poste_id = p.id AND a.date_fin IS NULL
-                LEFT JOIN employe e ON e.id = a.employe_id AND e.date_retraite IS NULL
+                LEFT JOIN employe e ON e.id = a.employe_id AND agent_en_activite(e.id)
                 WHERE (CAST(? AS BIGINT) IS NULL OR r.direction_id = ?)
                   AND (CAST(? AS BIGINT) IS NULL OR r.service_id = ?)
                   AND (CAST(? AS BIGINT) IS NULL OR r.division_id = ?)
@@ -233,7 +233,7 @@ public class OrganisationRepository {
                 FROM poste p
                 LEFT JOIN responsabilite r ON r.poste_id = p.id
                 LEFT JOIN affectation a ON a.poste_id = p.id AND a.date_fin IS NULL
-                     AND EXISTS (SELECT 1 FROM employe ea WHERE ea.id = a.employe_id AND ea.date_retraite IS NULL)
+                     AND EXISTS (SELECT 1 FROM employe ea WHERE ea.id = a.employe_id AND agent_en_activite(ea.id))
                 LEFT JOIN employe e ON e.id = a.employe_id
                 ORDER BY p.id, a.date_debut DESC
                 """);

@@ -8,11 +8,16 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PosteServiceTests {
@@ -64,9 +69,32 @@ class PosteServiceTests {
         Map<String, Object> existant = new HashMap<>(Map.of("id", 6, "nombre_places", 1, "service_id", 2,
                 "division_id", 3, "dirige_niveau", "DIVISION", "dirige_structure", "Division de la Gestion des Carrières"));
         when(repository.findById(6L)).thenReturn(existant);
+        when(repository.serviceDeLaDivision(4L)).thenReturn(Optional.of(2L));
 
         String message = assertThrows(IllegalArgumentException.class,
                 () -> service.updatePoste(6L, "Chef de division", null, 2L, 4L, 1)).getMessage();
         assertTrue(message.contains("Division de la Gestion des Carrières"), message);
+    }
+
+    @Test
+    void unPosteSEnregistreDansUneDivisionEtPrendSonService() {
+        when(repository.serviceDeLaDivision(4L)).thenReturn(Optional.of(2L));
+
+        service.createPoste("Gestionnaire", null, null, 4L, 1);
+
+        verify(repository).create(eq("Gestionnaire"), any(), eq(2L), eq(4L), anyInt());
+        assertEquals("La division choisie n'appartient pas au service indiqué.",
+                assertThrows(IllegalArgumentException.class,
+                        () -> service.createPoste("Gestionnaire", null, 9L, 4L, 1)).getMessage());
+    }
+
+    @Test
+    void unPosteOccupeNeChangePasDeService() {
+        when(repository.findById(1L)).thenReturn(new HashMap<>(Map.of("id", 1, "nombre_places", 1, "service_id", 2)));
+        when(repository.occupantsActuels(1L)).thenReturn(1);
+
+        assertTrue(assertThrows(IllegalArgumentException.class,
+                () -> service.updatePoste(1L, "Poste", null, 5L, null, 1)).getMessage()
+                .startsWith("1 agent occupe ce poste : il ne peut pas changer de service."));
     }
 }

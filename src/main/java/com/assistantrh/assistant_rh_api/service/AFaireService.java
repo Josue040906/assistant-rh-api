@@ -29,6 +29,17 @@ public class AFaireService {
         this.releve = releve;
     }
 
+    /** Les demandes avec ce qui les empêche d'aboutir (facultatif : absent dans les tests unitaires). */
+    private DocumentRhService documents;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDocuments(DocumentRhService documents) {
+        this.documents = documents;
+    }
+
+    /** Les listes ouvertes depuis le point du jour ne montrent que les agents en activité, comme ses comptes. */
+    private static final String EN_ACTIVITE = "{\"field\":\"situation\",\"operator\":\"EQ\",\"value\":\"EN_ACTIVITE\"}";
+
     /** Mois à partir duquel le point du jour rappelle les congés à poser avant le 1er janvier. */
     private static final int MOIS_RAPPEL_CONGES = 10;
 
@@ -57,12 +68,21 @@ public class AFaireService {
         }
         ajouter(elements, "demandes_sans_reponse", "Demandes dont la réponse signée n'est pas saisie",
                 aFaireRepository.demandesSansReponse(), "/documents?statut=CREE");
-        ajouter(elements, "demandes_applicables", "Demandes acceptées à appliquer",
-                aFaireRepository.demandesApplicables(), "/documents?statut=APPLICABLE");
+        // Les mêmes définitions que les filtres de la page Documents : une demande devenue
+        // impossible (agent parti, poste pris…) n'est pas « à appliquer » mais à annuler.
+        if (documents != null) {
+            ajouter(elements, "demandes_applicables", "Demandes acceptées à appliquer",
+                    documents.getDocumentsAuStatut("APPLICABLE").size(), "/documents?statut=APPLICABLE");
+            ajouter(elements, "demandes_impossibles", "Demandes devenues impossibles, à annuler",
+                    documents.getDocumentsAuStatut("BLOQUE").size(), "/documents?statut=BLOQUE");
+        } else {
+            ajouter(elements, "demandes_applicables", "Demandes acceptées à appliquer",
+                    aFaireRepository.demandesApplicables(), "/documents?statut=APPLICABLE");
+        }
         // Les e-mails aux agents ne sont pas une tâche à part : ils se préparent depuis chaque notification.
         if (releve != null) {
             ajouter(elements, "releve_a_organiser", "Postes à risque sans successeur désigné",
-                    releve.postesARisqueSansReleve(), "/postes");
+                    releve.postesARisqueSansReleve(), "/postes?horizon=" + ReleveService.HORIZON_RISQUE_ANNEES);
         }
         ajouter(elements, "dossiers_incomplets", "Dossiers d'agents incomplets",
                 aFaireRepository.dossiersIncomplets(), "/agents?dossier=incomplet");
@@ -84,19 +104,20 @@ public class AFaireService {
         if (aujourdhui.getMonthValue() >= MOIS_RAPPEL_CONGES) {
             ajouter(elements, "conges_a_poser", "Agents qui ont encore des congés à poser avant le 31/12",
                     aFaireRepository.agentsAvecSoldeConge(),
-                    "/agents?recherche=" + encoder("{\"must\":[{\"field\":\"solde_conge\",\"operator\":\"GT\",\"value\":0}]}"));
+                    "/agents?recherche=" + encoder("{\"must\":[" + EN_ACTIVITE
+                            + ",{\"field\":\"solde_conge\",\"operator\":\"GT\",\"value\":0}]}"));
         }
         ajouter(elements, "postes_se_liberent", "Postes qui se libèrent dans l'année",
                 (int) posteService.etatDesPostes(null, null).stream()
                         .filter(poste -> "SE_LIBERE".equals(poste.get("statut"))).count(),
-                "/organisation");
+                "/postes?horizon=1");
         return new AFaire(elements);
     }
 
     /** La page Agents filtrée sur une recherche (un critère de date, entre deux jours). */
     private static String recherche(String champ, String operateur, LocalDate du, LocalDate au) {
-        return "/agents?recherche=" + encoder("{\"must\":[{\"field\":\"" + champ + "\",\"operator\":\""
-                + operateur + "\",\"value\":\"" + du + "\",\"upperValue\":\"" + au + "\"}]}");
+        return "/agents?recherche=" + encoder("{\"must\":[" + EN_ACTIVITE + ",{\"field\":\"" + champ
+                + "\",\"operator\":\"" + operateur + "\",\"value\":\"" + du + "\",\"upperValue\":\"" + au + "\"}]}");
     }
 
     private static String encoder(String texte) {

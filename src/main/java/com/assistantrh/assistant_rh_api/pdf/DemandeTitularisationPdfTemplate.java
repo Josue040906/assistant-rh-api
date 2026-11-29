@@ -37,13 +37,13 @@ public class DemandeTitularisationPdfTemplate {
         }
 
         return new PdfDocumentContent(
-                "MINISTERE DE L'ECONOMIE ET FINANCES",
+                "MINISTERE DE L'ECONOMIE ET DES FINANCES",
                 "Fitiavana tanindrazana fandrosoana",
                 "DEMANDE DE TITULARISATION",
                 document.referenceDocument(),
                 agent.nomComplet(),
                 agent.matricule(),
-                agent.service(),
+                agent.serviceEtDivision(),
                 agent.poste(),
                 document.destinataire(),
                 "Demande de titularisation",

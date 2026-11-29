@@ -33,7 +33,8 @@ public class AgentDocumentRepository {
                 e.lieu_travail,
                 a.poste_id,
                 a.service_id,
-                d.id AS direction_id
+                d.id AS direction_id,
+                dv.nom AS division
             FROM employe e
 
             LEFT JOIN categorie c
@@ -78,6 +79,9 @@ public class AgentDocumentRepository {
             LEFT JOIN service s
                 ON s.id = a.service_id
 
+            LEFT JOIN division dv
+                ON dv.id = p.division_id
+
             LEFT JOIN direction d
                 ON d.id = s.direction_id
 
@@ -101,7 +105,8 @@ public class AgentDocumentRepository {
                         resultSet.getString("lieu_travail"),
                         resultSet.getObject("direction_id", Integer.class),
                         resultSet.getObject("service_id", Integer.class),
-                        resultSet.getObject("poste_id", Integer.class)
+                        resultSet.getObject("poste_id", Integer.class),
+                        resultSet.getString("division")
                 ),
                 id
         ).stream().findFirst();

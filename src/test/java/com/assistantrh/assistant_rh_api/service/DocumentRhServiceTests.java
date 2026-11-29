@@ -126,7 +126,7 @@ class DocumentRhServiceTests {
         when(documentRhRepository.findTypeDocumentById(3))
                 .thenReturn(Optional.of(type));
         when(documentRhRepository.existsEmploye(42L)).thenReturn(true);
-        when(documentRhRepository.countDocuments()).thenReturn(4L);
+        when(documentRhRepository.dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt())).thenReturn(4L);
         when(documentRhRepository.insertDocument(any(Document.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -203,7 +203,7 @@ class DocumentRhServiceTests {
                 )));
         when(agentDocumentRepository.findDocumentInfoById(42))
                 .thenReturn(Optional.of(agent));
-        when(documentRhRepository.countDocuments()).thenReturn(0L);
+        when(documentRhRepository.dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt())).thenReturn(0L);
         when(documentRhRepository.insertDocument(any(Document.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -441,7 +441,7 @@ class DocumentRhServiceTests {
         assertEquals("Congé annuel", resume.get("Motif"));
         org.junit.jupiter.api.Assertions.assertTrue(String.valueOf(resume.get("Statut")).startsWith("Créée, applicable"));
         verify(documentRhRepository, never()).insertDocument(any(Document.class));
-        verify(documentRhRepository, never()).countDocuments();
+        verify(documentRhRepository, never()).dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt());
 
         assertThrows(IllegalArgumentException.class, () -> service.apercuDocumentMetier(
                 3, 42, "DRH", Map.of("dateDebut", "2026-12-15", "dateFin", "2026-12-01")));
@@ -483,7 +483,7 @@ class DocumentRhServiceTests {
         assertEquals("APERÇU – non enregistré", apercu.getValue().referenceDocument());
         assertEquals("CREE", apercu.getValue().statut());
         verify(documentRhRepository, never()).insertDocument(any(Document.class));
-        verify(documentRhRepository, never()).countDocuments();
+        verify(documentRhRepository, never()).dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt());
         verifyNoInteractions(activiteService);
     }
 
@@ -1071,7 +1071,7 @@ class DocumentRhServiceTests {
         when(documentRhRepository.existsEmploye(42L)).thenReturn(true);
         when(documentRhRepository.dateRetraitePossible(42))
                 .thenReturn(Optional.of(LocalDate.now().minusYears(1)));
-        when(documentRhRepository.countDocuments()).thenReturn(0L);
+        when(documentRhRepository.dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt())).thenReturn(0L);
         when(documentRhRepository.insertDocument(any(Document.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -1102,7 +1102,7 @@ class DocumentRhServiceTests {
                         null,
                         "Lieu actuel"
                 )));
-        when(documentRhRepository.countDocuments()).thenReturn(0L);
+        when(documentRhRepository.dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt())).thenReturn(0L);
         when(documentRhRepository.insertDocument(any(Document.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }

@@ -18,8 +18,19 @@ public record AgentDocumentInfo(
         String lieuTravail,
         Integer directionId,
         Integer serviceId,
-        Integer posteId
+        Integer posteId,
+        String division
 ) {
+    /** Sans division connue (anciens appels). */
+    public AgentDocumentInfo(
+            String nom, String prenom, String matricule, String service, String direction, String poste,
+            String categorie, String corps, String classe, Integer echelon, LocalDate dateEmbauche,
+            String lieuTravail, Integer directionId, Integer serviceId, Integer posteId
+    ) {
+        this(nom, prenom, matricule, service, direction, poste, categorie, corps, classe, echelon,
+                dateEmbauche, lieuTravail, directionId, serviceId, posteId, null);
+    }
+
     public AgentDocumentInfo(
             String nom,
             String prenom,
@@ -97,6 +108,14 @@ public record AgentDocumentInfo(
         if (prenom != null && prenom.isBlank()) {
             prenom = null;
         }
+    }
+
+    /** « Service du Personnel, division Gestion des carrières » : le service et, s'il y a lieu, la division. */
+    public String serviceEtDivision() {
+        if (division == null || division.isBlank()) {
+            return service;
+        }
+        return service == null ? division : service + ", division " + division;
     }
 
     public String nomComplet() {

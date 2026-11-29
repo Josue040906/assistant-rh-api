@@ -41,6 +41,15 @@ class DemandeApplicabiliteServiceTests {
     }
 
     @Test
+    void uneDemandePourUnAgentPartiDevientImpossible() {
+        when(retraites.departHorsRetraite(42)).thenReturn(Optional.of(
+                Map.of("date_depart", java.sql.Date.valueOf(LocalDate.of(2026, 11, 26)), "motif", "DISPONIBILITE")));
+
+        assertEquals(Optional.of("L'agent a quitté le service le 26/11/2026 (mise en disponibilité)."),
+                service.empechement("CONGE", 42, Map.of("dateDebut", "2026-12-17", "dateFin", "2026-12-21"), null, 9L));
+    }
+
+    @Test
     void unAvancementDemandeAvantUnReclassementDevientCaduc() {
         situation(7, LocalDate.now());
 

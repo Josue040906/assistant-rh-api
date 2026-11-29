@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Repository
 public class PosteRepository {
@@ -242,6 +243,19 @@ public class PosteRepository {
         return results.get(0);
     }
 
+    /** Le service d'une division (vide si la division n'existe pas). */
+    public Optional<Long> serviceDeLaDivision(Long divisionId) {
+        return jdbcTemplate.queryForList("SELECT service_id FROM division WHERE id = ?", Long.class, divisionId)
+                .stream().findFirst();
+    }
+
+    /** Le nombre d'agents qui occupent ce poste aujourd'hui (affectation en cours). */
+    public int occupantsActuels(Long posteId) {
+        Integer n = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM affectation WHERE poste_id = ? AND date_fin IS NULL", Integer.class, posteId);
+        return n == null ? 0 : n;
+    }
+
     /**
      * Supprime un poste.
      */
@@ -296,7 +310,7 @@ public class PosteRepository {
             JOIN service s ON s.id = p.service_id
             LEFT JOIN type_emploi te ON te.id = e.type_emploi_id
             LEFT JOIN categorie ca ON ca.id = e.categorie_id
-            WHERE a.date_fin IS NULL AND e.date_retraite IS NULL
+            WHERE a.date_fin IS NULL AND agent_en_activite(e.id)
               AND (?::bigint IS NULL OR p.service_id = ?)
               AND (?::bigint IS NULL OR s.direction_id = ?)
             ORDER BY e.nom, e.prenom
@@ -315,7 +329,7 @@ public class PosteRepository {
             WITH cible AS (
                 SELECT p.id, p.service_id, p.division_id, s.direction_id,
                        (SELECT MIN(e.categorie_id) FROM affectation a JOIN employe e ON e.id = a.employe_id
-                        WHERE a.poste_id = p.id AND a.date_fin IS NULL AND e.date_retraite IS NULL) AS categorie_min
+                        WHERE a.poste_id = p.id AND a.date_fin IS NULL AND agent_en_activite(e.id)) AS categorie_min
                 FROM poste p JOIN service s ON s.id = p.service_id
                 WHERE p.id = ?
             )
@@ -335,7 +349,7 @@ public class PosteRepository {
                    (SELECT p2.intitule FROM plan_releve pr JOIN poste p2 ON p2.id = pr.poste_id
                     WHERE pr.successeur_id = e.id AND pr.poste_id <> cible.id LIMIT 1) AS deja_choisi_pour,
                    (SELECT COUNT(*) FROM affectation ao JOIN employe eo ON eo.id = ao.employe_id
-                    WHERE ao.poste_id = po.id AND ao.date_fin IS NULL AND eo.date_retraite IS NULL) AS occupants_poste_actuel,
+                    WHERE ao.poste_id = po.id AND ao.date_fin IS NULL AND agent_en_activite(eo.id)) AS occupants_poste_actuel,
                    ec.code AS grade_code, e.date_embauche,
                    (SELECT (e.date_embauche + MAKE_INTERVAL(years => t.anciennete_service_min_annees))::date
                     FROM type_document t WHERE t.code = 'RETRAITE') AS retraite_possible,
@@ -352,7 +366,7 @@ public class PosteRepository {
             LEFT JOIN categorie ca ON ca.id = e.categorie_id
             LEFT JOIN historique_carriere hc ON hc.employe_id = e.id AND hc.date_fin IS NULL
             LEFT JOIN echelon ec ON ec.id = hc.echelon_id
-            WHERE e.date_retraite IS NULL
+            WHERE agent_en_activite(e.id)
               AND a.poste_id IS DISTINCT FROM cible.id
               AND (?::int IS NULL OR e.id = ?)
             ORDER BY e.id
@@ -366,7 +380,7 @@ public class PosteRepository {
                    (SELECT (e.date_embauche + MAKE_INTERVAL(years => t.anciennete_service_min_annees))::date
                     FROM type_document t WHERE t.code = 'RETRAITE') AS retraite_possible
             FROM affectation a JOIN employe e ON e.id = a.employe_id
-            WHERE a.poste_id = ? AND a.date_fin IS NULL AND e.date_retraite IS NULL
+            WHERE a.poste_id = ? AND a.date_fin IS NULL AND agent_en_activite(e.id)
             """, posteId);
     }
 

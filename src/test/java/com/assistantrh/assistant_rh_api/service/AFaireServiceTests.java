@@ -65,6 +65,8 @@ class AFaireServiceTests {
         String critere = java.net.URLDecoder.decode(anciennete.route().substring("/agents?recherche=".length()),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(true, critere.contains("\"field\":\"date_anciennete_echelon\",\"operator\":\"BETWEEN\""));
+        // La liste ouverte ne montre que les agents en activité, comme le compte.
+        assertEquals(true, critere.contains("\"field\":\"situation\",\"operator\":\"EQ\",\"value\":\"EN_ACTIVITE\""));
         assertEquals(2, elements.stream().filter(e -> e.code().equals("retraites_de_l_annee")).findFirst().orElseThrow().nombre());
         assertEquals(1, elements.stream().filter(e -> e.code().equals("postes_se_liberent")).findFirst().orElseThrow().nombre());
     }

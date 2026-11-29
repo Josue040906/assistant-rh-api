@@ -56,7 +56,7 @@ class AvancementServiceTests {
     }
 
     @Test
-    void refuseAvancementSansEchelonSuivantMemeClasse() {
+    void refuseAvancementSansGradeSuivantDansLeParcours() {
         when(utilisateurRepository.estAgentSpersActif(4)).thenReturn(true);
         when(situationRepository.findSituationActuelle(9))
                 .thenReturn(Optional.of(situationActuelle(2)));
@@ -67,7 +67,24 @@ class AvancementServiceTests {
 
         assertFalse((Boolean) analyse.get("eligible"));
         assertTrue(((java.util.List<?>) analyse.get("motifs")).get(0).toString()
-                .contains("Aucun échelon suivant"));
+                .contains("Aucun grade suivant"));
+    }
+
+    @Test
+    void auDernierEchelonPasseAuPremierEchelonDeLaClasseSuivante() {
+        when(utilisateurRepository.estAgentSpersActif(4)).thenReturn(true);
+        when(situationRepository.findSituationActuelle(9))
+                .thenReturn(Optional.of(situationActuelle(2)));
+        when(situationRepository.findEchelonSuivant(2, 1)).thenReturn(Optional.empty());
+        when(situationRepository.findClasseSuivante(2)).thenReturn(Optional.of(Map.of("id", 3, "libelle", "2e classe", "ordre", 2)));
+        when(situationRepository.findPremierEchelon(3)).thenReturn(Optional.of(
+                Map.of("id", 31, "classe_id", 3, "ordre", 1, "classe_libelle", "2e classe")));
+
+        Map<String, Object> analyse = service.analyser(9, 4).orElseThrow();
+
+        Map<?, ?> suivant = (Map<?, ?>) analyse.get("echelonSuivant");
+        assertEquals(31, suivant.get("echelonId"));
+        assertEquals("2e classe", suivant.get("classeLibelle"));
     }
 
     @Test

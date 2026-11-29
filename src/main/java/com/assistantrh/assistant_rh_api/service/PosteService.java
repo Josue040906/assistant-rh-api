@@ -327,7 +327,7 @@ public class PosteService {
             Integer nombrePlaces
     ) {
         validateIntitule(intitule);
-        validateServiceId(serviceId);
+        serviceId = serviceDuRattachement(serviceId, divisionId);
 
         return posteRepository.create(
                 intitule.trim(),
@@ -347,7 +347,7 @@ public class PosteService {
             Integer nombrePlaces
     ) {
         validateIntitule(intitule);
-        validateServiceId(serviceId);
+        serviceId = serviceDuRattachement(serviceId, divisionId);
 
         Map<String, Object> existing =
                 posteRepository.findById(id);
@@ -356,6 +356,15 @@ public class PosteService {
             return null;
         }
         verifierRattachementDuResponsable(existing, serviceId, divisionId);
+        // L'affectation d'un agent garde son service : un poste occupé ne change pas de service
+        // (on mute ses agents d'abord). Changer de division dans le même service reste possible.
+        if (!String.valueOf(serviceId).equals(String.valueOf(existing.get("service_id")))) {
+            int occupants = posteRepository.occupantsActuels(id);
+            if (occupants > 0) {
+                throw new IllegalArgumentException(occupants + (occupants > 1 ? " agents occupent" : " agent occupe")
+                        + " ce poste : il ne peut pas changer de service. Mutez d'abord ses occupants.");
+            }
+        }
         int occupes = etatDesPostes(null, null).stream()
                 .filter(poste -> String.valueOf(id).equals(String.valueOf(poste.get("id"))))
                 .mapToInt(poste -> ((Number) poste.get("occupes")).intValue())
@@ -433,6 +442,24 @@ public class PosteService {
                     "L'intitulé du poste ne doit pas dépasser 200 caractères."
             );
         }
+    }
+
+    /**
+     * Un poste s'enregistre dans une division (le plus bas niveau de l'organigramme) :
+     * son service est celui de la division. Sans division, c'est un poste rattaché
+     * directement au service (chef de service, directeur…), qu'il faut alors préciser.
+     */
+    private Long serviceDuRattachement(Long serviceId, Long divisionId) {
+        if (divisionId == null) {
+            validateServiceId(serviceId);
+            return serviceId;
+        }
+        Long serviceDeLaDivision = posteRepository.serviceDeLaDivision(divisionId)
+                .orElseThrow(() -> new IllegalArgumentException("La division choisie n'existe pas."));
+        if (serviceId != null && !serviceId.equals(serviceDeLaDivision)) {
+            throw new IllegalArgumentException("La division choisie n'appartient pas au service indiqué.");
+        }
+        return serviceDeLaDivision;
     }
 
     private void validateServiceId(Long serviceId) {

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Repository
 public class AffectationRepository {
@@ -30,6 +31,7 @@ public class AffectationRepository {
                 a.service_id,
                 s.code AS service_code,
                 s.nom AS service,
+                dv.id AS division_id,
                 dv.nom AS division,
                 a.date_debut,
                 a.date_fin,
@@ -81,6 +83,26 @@ public class AffectationRepository {
     }
 
     /**
+     * Pourquoi un agent de ce type d'emploi ne peut pas occuper ce poste de responsable
+     * (vide : il le peut). La règle est en base : type_emploi.peut_diriger.
+     */
+    public Optional<String> empechementDirection(Integer typeEmploiId, Integer posteId) {
+        if (typeEmploiId == null || posteId == null) {
+            return Optional.empty();
+        }
+        return jdbcTemplate.queryForList("SELECT empechement_direction(?, ?)", String.class, typeEmploiId, posteId)
+                .stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    /** Même règle pour un agent existant (son type d'emploi actuel). */
+    public Optional<String> empechementDirectionAgent(Integer employeId, Integer posteId) {
+        return jdbcTemplate.queryForList(
+                "SELECT empechement_direction(e.type_emploi_id, ?) FROM employe e WHERE e.id = ?",
+                String.class, posteId, employeId)
+                .stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    /**
      * Cree une nouvelle affectation.
      */
     public int creer(
@@ -129,6 +151,7 @@ public class AffectationRepository {
                 a.service_id,
                 s.code AS service_code,
                 s.nom AS service,
+                dv.id AS division_id,
                 dv.nom AS division,
                 a.date_debut,
                 a.date_fin,
@@ -162,7 +185,7 @@ public class AffectationRepository {
                    (SELECT COUNT(*) FROM affectation a
                     JOIN employe e ON e.id = a.employe_id
                     WHERE a.poste_id = p.id AND a.date_fin IS NULL
-                      AND e.date_retraite IS NULL AND a.employe_id <> ?)::int AS occupes
+                      AND agent_en_activite(e.id) AND a.employe_id <> ?)::int AS occupes
             FROM poste p
             WHERE p.id = ?
             FOR UPDATE OF p

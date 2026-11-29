@@ -64,6 +64,11 @@ public class ResponsableService {
                 throw new IllegalArgumentException("Le poste « " + poste.get("intitule")
                         + " » est déjà celui du responsable de « " + poste.get("dirige_deja") + " ».");
             }
+            // Un stagiaire ou un contractuel ne dirige pas (type_emploi.peut_diriger).
+            repository.occupantNePouvantDiriger(posteId).ifPresent(occupant -> {
+                throw new IllegalArgumentException("Ce poste est occupé par " + occupant
+                        + " : un agent de ce type ne peut pas diriger. Affectez-le d'abord ailleurs.");
+            });
         }
         repository.designer(table, structureId, posteId);
     }

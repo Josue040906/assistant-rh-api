@@ -274,6 +274,10 @@ public class AffectationService {
         if (posteServiceId == null || Integer.parseInt(posteServiceId.toString()) != serviceId) {
             return Optional.of("Le poste sélectionné n'appartient pas au service sélectionné.");
         }
+        Optional<String> direction = affectationRepository.empechementDirectionAgent(employeId, posteId);
+        if (direction.isPresent()) {
+            return direction;
+        }
         LocalDate debutActuel = toLocalDate(actuelle.get("date_debut"));
         if (dateEffet != null && debutActuel != null && !dateEffet.isAfter(debutActuel)) {
             return Optional.of("La date d'effet doit être postérieure au début de l'affectation actuelle (le "

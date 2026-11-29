@@ -15,15 +15,19 @@ public class EmployeRepository {
 
     /**
      * Seule définition d'un dossier incomplet (agent aliasé « e ») : il manque
-     * une pièce d'identité ou de contact, ou la photo.
+     * une pièce d'identité ou de contact, ou la photo. Les champs manquants,
+     * séparés par des virgules (vide : dossier complet).
      */
-    public static final String DOSSIER_INCOMPLET = """
-            (NULLIF(BTRIM(e.cin), '') IS NULL
-                OR NULLIF(BTRIM(e.telephone), '') IS NULL
-                OR NULLIF(BTRIM(e.adresse), '') IS NULL
-                OR e.date_naissance IS NULL
-                OR NULLIF(BTRIM(e.lieu_naissance), '') IS NULL
-                OR NULLIF(BTRIM(e.photo), '') IS NULL)""";
+    public static final String CHAMPS_MANQUANTS = """
+            CONCAT_WS(',',
+                CASE WHEN NULLIF(BTRIM(e.cin), '') IS NULL THEN 'cin' END,
+                CASE WHEN NULLIF(BTRIM(e.telephone), '') IS NULL THEN 'telephone' END,
+                CASE WHEN NULLIF(BTRIM(e.adresse), '') IS NULL THEN 'adresse' END,
+                CASE WHEN e.date_naissance IS NULL THEN 'date_naissance' END,
+                CASE WHEN NULLIF(BTRIM(e.lieu_naissance), '') IS NULL THEN 'lieu_naissance' END,
+                CASE WHEN NULLIF(BTRIM(e.photo), '') IS NULL THEN 'photo' END)""";
+
+    public static final String DOSSIER_INCOMPLET = "(" + CHAMPS_MANQUANTS + " <> '')";
 
     public EmployeRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -58,8 +62,23 @@ public class EmployeRepository {
                 dv.code AS code_division,
                 dv.nom AS division,
 
+                -- La situation de carrière en cours : grade et indice (liste des carrières).
+                (SELECT ec.code FROM historique_carriere h JOIN echelon ec ON ec.id = h.echelon_id
+                 WHERE h.employe_id = e.id AND h.date_fin IS NULL
+                 ORDER BY h.date_debut DESC LIMIT 1) AS grade_code,
+                (SELECT ec.libelle FROM historique_carriere h JOIN echelon ec ON ec.id = h.echelon_id
+                 WHERE h.employe_id = e.id AND h.date_fin IS NULL
+                 ORDER BY h.date_debut DESC LIMIT 1) AS grade_libelle,
+                (SELECT gi.indice FROM historique_carriere h
+                 JOIN grille_indiciaire gi ON gi.echelon_id = h.echelon_id AND gi.categorie_id = h.categorie_id
+                 WHERE h.employe_id = e.id AND h.date_fin IS NULL
+                 ORDER BY h.date_debut DESC LIMIT 1) AS indice,
+
                 te.nom AS type_emploi,
+                te.peut_diriger,
                 e.date_retraite,
+                (SELECT dp.date_depart FROM depart_agent dp WHERE dp.employe_id = e.id) AS date_depart,
+                (SELECT dp.motif FROM depart_agent dp WHERE dp.employe_id = e.id) AS motif_depart,
                 (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id
                    AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin) AS en_conge_jusquau,
 
@@ -140,8 +159,13 @@ public class EmployeRepository {
 
                 e.type_emploi_id,
                 te.nom AS type_emploi,
+                te.peut_diriger,
                 e.date_retraite,
+                (SELECT dp.date_depart FROM depart_agent dp WHERE dp.employe_id = e.id) AS date_depart,
+                (SELECT dp.motif FROM depart_agent dp WHERE dp.employe_id = e.id) AS motif_depart,
                 (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin) AS en_conge_jusquau,
+                """ + CHAMPS_MANQUANTS + """
+                 AS champs_manquants,
 
                 e.categorie_id,
                 c.code AS categorie,
@@ -347,6 +371,8 @@ public class EmployeRepository {
                 e.type_emploi_id,
                 te.nom AS type_emploi,
                 e.date_retraite,
+                (SELECT dp.date_depart FROM depart_agent dp WHERE dp.employe_id = e.id) AS date_depart,
+                (SELECT dp.motif FROM depart_agent dp WHERE dp.employe_id = e.id) AS motif_depart,
                 (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin) AS en_conge_jusquau,
 
                 e.categorie_id,
@@ -1023,6 +1049,8 @@ public class EmployeRepository {
                 e.type_emploi_id,
                 te.nom AS type_emploi,
                 e.date_retraite,
+                (SELECT dp.date_depart FROM depart_agent dp WHERE dp.employe_id = e.id) AS date_depart,
+                (SELECT dp.motif FROM depart_agent dp WHERE dp.employe_id = e.id) AS motif_depart,
                 (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin) AS en_conge_jusquau,
 
                 e.categorie_id,

@@ -145,7 +145,7 @@ public class SituationCarriereController {
     public List<Map<String, Object>> obtenirHistorique(
             @RequestParam Integer employeId
     ) {
-        return situationCarriereService.obtenirHistorique(employeId);
+        return situationCarriereService.historiqueFormate(employeId);
     }
 
     @GetMapping("/api/carrieres/employes/{id}/analyse")

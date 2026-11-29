@@ -147,6 +147,9 @@ public class EmployeService {
         );
         localiteService.validerLocaliteResidence(localiteResidenceId);
         validerGradeDeDepart(typeEmploiId, categorieId, echelonId);
+        affectationRepository.empechementDirection(typeEmploiId, posteId).ifPresent(raison -> {
+            throw new IllegalArgumentException(raison);
+        });
         affectationRepository.verifierPlaceLibre(posteId, null);
 
         String nomNormalise = validerNom(nom, "Le nom", true);
