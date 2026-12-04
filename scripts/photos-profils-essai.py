@@ -4,13 +4,16 @@ Ce ne sont pas des photos de personnes réelles : un buste dessiné, dont le fon
 reprend la couleur du type d'emploi (vert fonctionnaire, ambre contractuel, bleu
 stagiaire). À lancer après scripts/profils-essai.sql, depuis la racine de l'API :
 
-    python scripts/photos-profils-essai.py
+    python scripts/photos-profils-essai.py            # les profils d'essai ESSAI-*
+    python scripts/photos-profils-essai.py --fictifs  # les autres agents fictifs sans photo
+                                                      # (MEF-DIR, MEF-DIV, MEF-AG, MEF-DEP, DEMO)
 
 Variables : PGHOST (localhost), PGPORT (5433), PGUSER (postgres), PGDATABASE (assistant_rh).
 """
 import os
 import random
 import subprocess
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -69,12 +72,15 @@ def portrait(matricule, sexe, type_emploi, age):
 
 def main():
     DOSSIER.mkdir(parents=True, exist_ok=True)
+    condition = ("e.photo IS NULL AND e.matricule LIKE ANY "
+                 "(ARRAY['MEF-DIR-%', 'MEF-DIV-%', 'MEF-AG-%', 'MEF-DEP-%', 'DEMO-%'])"
+                 if '--fictifs' in sys.argv else "e.matricule LIKE 'ESSAI-%'")
     lignes = psql("SELECT e.id, e.matricule, e.sexe, te.nom, date_part('year', age(e.date_naissance))::int "
                   "FROM employe e JOIN type_emploi te ON te.id = e.type_emploi_id "
-                  "WHERE e.matricule LIKE 'ESSAI-%' ORDER BY e.matricule")
+                  f"WHERE {condition} ORDER BY e.matricule")
     for ligne in filter(None, lignes.splitlines()):
         identifiant, matricule, sexe, type_emploi, age = ligne.split('|')
-        nom = f'agent-{identifiant}-essai.png'
+        nom = f'agent-{identifiant}-illustration.png' if '--fictifs' in sys.argv else f'agent-{identifiant}-essai.png'
         portrait(matricule, sexe, type_emploi, int(age)).save(DOSSIER / nom, optimize=True)
         psql(f"UPDATE employe SET photo = '/uploads/employes/{nom}' WHERE id = {int(identifiant)}")
         print(matricule, '->', nom)

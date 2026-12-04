@@ -24,7 +24,7 @@ SOURCE_URL = (
     "mdg_admin_boundaries.xlsx"
 )
 SOURCE_NAME = "HDX_COD_AB_MDG"
-SOURCE_LICENSE = "CC BY 3.0 IGO"
+# Licence des données importées (à citer) : CC BY 3.0 IGO.
 EXPECTED_COUNTS = {1: 24, 2: 120, 3: 1645, 4: 17465}
 EXCEL_EPOCH = datetime.date(1899, 12, 30)
 SHEETS = {1: "mdg_admin1", 2: "mdg_admin2", 3: "mdg_admin3", 4: "mdg_admin4"}
@@ -262,13 +262,11 @@ def build_psql_script(rows):
         statements.append(f"""
             INSERT INTO localite (
                 niveau, nom, parent_id, parent_niveau, origine,
-                source_name, source_code, source_version,
-                source_valid_on, source_valid_to, source_license, imported_at
+                source_name, source_code
             )
             SELECT
                 '{name}', stage.name, {parent_join}, 'HDX_OCHA',
-                '{SOURCE_NAME}', stage.source_code, stage.version,
-                stage.valid_on, stage.valid_to, '{SOURCE_LICENSE}', CURRENT_TIMESTAMP
+                '{SOURCE_NAME}', stage.source_code
             FROM localite_import_stage stage
             {parent_from}
             WHERE stage.level = {source_level}
@@ -277,12 +275,7 @@ def build_psql_script(rows):
                 niveau = EXCLUDED.niveau,
                 nom = EXCLUDED.nom,
                 parent_id = EXCLUDED.parent_id,
-                parent_niveau = EXCLUDED.parent_niveau,
-                source_version = EXCLUDED.source_version,
-                source_valid_on = EXCLUDED.source_valid_on,
-                source_valid_to = EXCLUDED.source_valid_to,
-                source_license = EXCLUDED.source_license,
-                imported_at = CURRENT_TIMESTAMP;""")
+                parent_niveau = EXCLUDED.parent_niveau;""")
 
     statements.extend([
         """DO $$
