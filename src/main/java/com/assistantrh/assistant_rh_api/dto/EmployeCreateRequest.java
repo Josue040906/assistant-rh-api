@@ -1,4 +1,4 @@
-package com.assistantrh.assistant_rh_api.controller;
+package com.assistantrh.assistant_rh_api.dto;
 
 import java.time.LocalDate;
 

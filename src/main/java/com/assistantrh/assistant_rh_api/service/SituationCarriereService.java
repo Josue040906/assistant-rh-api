@@ -2,13 +2,9 @@ package com.assistantrh.assistant_rh_api.service;
 
 import com.assistantrh.assistant_rh_api.model.ProgressionCarriere;
 import com.assistantrh.assistant_rh_api.model.SituationCarriereSnapshot;
-import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import com.assistantrh.assistant_rh_api.repository.SituationCarriereRepository;
-import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Date;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
@@ -21,128 +17,9 @@ import java.util.Optional;
 public class SituationCarriereService {
 
     private final SituationCarriereRepository situationCarriereRepository;
-    private final EmployeRepository employeRepository;
-    private final UtilisateurRepository utilisateurRepository;
-    private final ActiviteService activiteService;
 
-    public SituationCarriereService(
-            SituationCarriereRepository situationCarriereRepository,
-            EmployeRepository employeRepository,
-            UtilisateurRepository utilisateurRepository,
-            ActiviteService activiteService
-    ) {
+    public SituationCarriereService(SituationCarriereRepository situationCarriereRepository) {
         this.situationCarriereRepository = situationCarriereRepository;
-        this.employeRepository = employeRepository;
-        this.utilisateurRepository = utilisateurRepository;
-        this.activiteService = activiteService;
-    }
-
-    @Transactional
-    public void ajouterSituationCarriere(
-            Integer employeId,
-            Integer acteurId,
-            Integer echelonId,
-            LocalDate dateDebut
-    ) {
-        if (employeId == null || employeId <= 0) {
-            throw new IllegalArgumentException(
-                    "L'identifiant de l'agent est invalide."
-            );
-        }
-        if (acteurId == null || acteurId <= 0
-                || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
-                    "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel."
-            );
-        }
-        if (echelonId == null || echelonId <= 0) {
-            throw new IllegalArgumentException(
-                    "L'échelon est obligatoire."
-            );
-        }
-        if (dateDebut == null || dateDebut.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException(
-                    "La date d'effet est obligatoire et ne peut pas être future."
-            );
-        }
-
-        if (!situationCarriereRepository.verrouillerEmploye(employeId)) {
-            throw new IllegalArgumentException(
-                    "L'agent demandé n'existe pas."
-            );
-        }
-        Map<String, Object> employe = employeRepository.findById(employeId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "L'agent demandé n'existe pas."
-                ));
-        Map<String, Object> echelon = situationCarriereRepository
-                .findEchelon(echelonId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "L'échelon demandé n'existe pas."
-                ));
-        if (employe.get("type_emploi_id") == null) {
-            throw new IllegalArgumentException(
-                    "Le type d'emploi de l'agent doit être renseigné avant sa situation de carrière."
-            );
-        }
-        if (!Objects.equals(convertirEnInteger(echelon.get("type_emploi_id")),
-                convertirEnInteger(employe.get("type_emploi_id")))) {
-            throw new IllegalArgumentException(
-                    "Le grade " + echelon.get("grade_code")
-                            + " n'appartient pas au parcours du type d'emploi de l'agent."
-            );
-        }
-
-        Optional<Map<String, Object>> derniereSituation =
-                situationCarriereRepository.findDerniereSituationOuverte(employeId);
-        if (derniereSituation.isPresent()) {
-            Map<String, Object> situation = derniereSituation.get();
-            LocalDate dateDebutActuelle =
-                    convertirEnLocalDate(situation.get("date_debut"));
-            if (!dateDebut.isAfter(dateDebutActuelle)) {
-                throw new IllegalArgumentException(
-                        "La date d'effet doit être postérieure à la dernière situation de carrière."
-                );
-            }
-
-            Object historiqueId = situation.get("historique_id");
-            int ferme = situationCarriereRepository.fermerSituation(
-                    convertirEnInteger(historiqueId),
-                    Date.valueOf(dateDebut.minusDays(1))
-            );
-            if (ferme != 1) {
-                throw new IllegalStateException(
-                        "La situation de carrière précédente n'a pas pu être clôturée."
-                );
-            }
-        }
-
-        int cree = situationCarriereRepository.creerSituation(
-                employeId,
-                echelonId,
-                Date.valueOf(dateDebut)
-        );
-        if (cree != 1) {
-            throw new IllegalStateException(
-                    "La nouvelle situation de carrière n'a pas pu être créée."
-            );
-        }
-
-        String typeAction = derniereSituation.isPresent()
-                ? "MODIFICATION"
-                : "CREATION";
-        activiteService.enregistrer(
-                acteurId,
-                employeId,
-                typeAction,
-                "Ajout d'une situation de carrière pour l'agent "
-                        + employe.get("matricule")
-                        + " : "
-                        + echelon.get("grade_libelle")
-                        + " (" + echelon.get("grade_code") + ")"
-                        + " à compter du "
-                        + dateDebut
-        );
     }
 
     public Optional<Map<String, Object>> obtenirSituationActuelle(Integer employeId) {

@@ -16,11 +16,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class MonProfilAgentControllerTests {
+class ProfilControllerTests {
     private final ProfilAgentService profilAgentService =
             mock(ProfilAgentService.class);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new MonProfilAgentController(profilAgentService))
+            .standaloneSetup(new ProfilController(mock(com.assistantrh.assistant_rh_api.service.EmployeService.class),
+                    mock(com.assistantrh.assistant_rh_api.service.ResponsableService.class), profilAgentService))
             .build();
 
     @Test

@@ -1,7 +1,11 @@
 package com.assistantrh.assistant_rh_api.controller;
 
+import com.assistantrh.assistant_rh_api.exception.ProfilAgentAmbiguException;
+import com.assistantrh.assistant_rh_api.dto.ProfilAgentPersonnelDto;
 import com.assistantrh.assistant_rh_api.security.ApiAuthenticationInterceptor;
 import com.assistantrh.assistant_rh_api.service.EmployeService;
+import com.assistantrh.assistant_rh_api.service.ProfilAgentService;
+import com.assistantrh.assistant_rh_api.service.ResponsableService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,17 +16,50 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Les profils : celui de l'utilisateur connecté (lecture, modification,
+ * photo) et celui d'un agent désigné par son identité exacte.
+ */
 @RestController
 @RequestMapping("/api/profil")
 public class ProfilController {
 
     private final EmployeService employeService;
-    private final com.assistantrh.assistant_rh_api.service.ResponsableService responsables;
+    private final ResponsableService responsables;
+    private final ProfilAgentService profilAgentService;
 
-    public ProfilController(EmployeService employeService,
-            com.assistantrh.assistant_rh_api.service.ResponsableService responsables) {
+    public ProfilController(
+            EmployeService employeService,
+            ResponsableService responsables,
+            ProfilAgentService profilAgentService
+    ) {
         this.employeService = employeService;
         this.responsables = responsables;
+        this.profilAgentService = profilAgentService;
+    }
+
+    /**
+     * Profil d'une identité exacte (matricule ou nom complet). 404 si aucune
+     * correspondance ; 409 (ProfilAgentAmbiguException) si plusieurs homonymes.
+     */
+    @GetMapping("/agent")
+    public ResponseEntity<Map<String, Object>> obtenirProfilAgent(@RequestParam String query) {
+        return profilAgentService.obtenirProfilAgent(query)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                        "code", "AGENT_INTROUVABLE",
+                        "message", "Aucun agent ne correspond exactement à « "
+                                + query.trim() + " ». Indiquez son matricule ou son "
+                                + "nom complet, ou recherchez-le d'abord."
+                )));
+    }
+
+    /** Le profil professionnel de l'utilisateur connecté, sans données personnelles. */
+    @GetMapping("/agent/mon-profil")
+    public ProfilAgentPersonnelDto obtenirMonProfilAgent(
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer utilisateurId
+    ) {
+        return profilAgentService.obtenirMonProfilAgent(utilisateurId);
     }
 
     @GetMapping

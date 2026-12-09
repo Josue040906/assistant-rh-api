@@ -1,6 +1,6 @@
 package com.assistantrh.assistant_rh_api.controller;
 
-import com.assistantrh.assistant_rh_api.service.ProfilAgentAmbiguException;
+import com.assistantrh.assistant_rh_api.exception.ProfilAgentAmbiguException;
 import com.assistantrh.assistant_rh_api.service.ProfilAgentService;
 import com.assistantrh.assistant_rh_api.service.RechercheAgentAvanceeService;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,8 @@ class RefusLisiblesPourBandyTests {
 
     private final ProfilAgentService profilAgentService = mock(ProfilAgentService.class);
     private final MockMvc profil = MockMvcBuilders
-            .standaloneSetup(new ProfilAgentController(profilAgentService))
+            .standaloneSetup(new ProfilController(mock(com.assistantrh.assistant_rh_api.service.EmployeService.class),
+                    mock(com.assistantrh.assistant_rh_api.service.ResponsableService.class), profilAgentService))
             .setControllerAdvice(new ApiExceptionHandler())
             .build();
 

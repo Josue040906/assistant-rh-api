@@ -18,7 +18,8 @@ class ProfilControllerSecurityTests {
     private final EmployeService employeService = mock(EmployeService.class);
     private final ProfilController controller = new ProfilController(employeService,
             new com.assistantrh.assistant_rh_api.service.ResponsableService(
-                    org.mockito.Mockito.mock(com.assistantrh.assistant_rh_api.repository.ResponsableRepository.class)));
+                    org.mockito.Mockito.mock(com.assistantrh.assistant_rh_api.repository.ResponsableRepository.class)),
+            mock(com.assistantrh.assistant_rh_api.service.ProfilAgentService.class));
 
     @Test
     void refuseLaConsultationDuProfilDUnAutreUtilisateur() {

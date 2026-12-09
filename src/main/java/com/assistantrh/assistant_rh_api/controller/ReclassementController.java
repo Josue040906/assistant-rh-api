@@ -2,7 +2,6 @@ package com.assistantrh.assistant_rh_api.controller;
 
 import com.assistantrh.assistant_rh_api.security.ApiAuthenticationInterceptor;
 import com.assistantrh.assistant_rh_api.service.ReclassementService;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -52,30 +51,6 @@ public class ReclassementController {
         return reclassementService.obtenirHistorique(id, acteurId);
     }
 
-    @GetMapping("/api/referentiels/reclassements/options")
-    public List<Map<String, Object>> obtenirCiblesCarriere(
-            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE)
-            Integer acteurId
-    ) {
-        return reclassementService.obtenirCiblesCarriere(acteurId);
-    }
-
-    @PutMapping("/api/referentiels/niveaux-diplome/{id:\\d+}/ordre")
-    public ResponseEntity<Map<String, Object>> configurerOrdreAcademique(
-            @PathVariable Integer id,
-            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE)
-            Integer acteurId,
-            @RequestBody OrdreNiveauRequest request
-    ) {
-        reclassementService.configurerOrdreNiveau(
-                acteurId, id, request.ordreAcademique()
-        );
-        return ResponseEntity.ok(Map.of("message", "Ordre académique enregistré."));
-    }
-
     public record DateEffetRequest(LocalDate dateEffet, String signataire) {
-    }
-
-    public record OrdreNiveauRequest(Integer ordreAcademique) {
     }
 }

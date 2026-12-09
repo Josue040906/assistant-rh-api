@@ -1,5 +1,7 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.LocaliteInvalideException;
+import com.assistantrh.assistant_rh_api.exception.CinDejaUtiliseException;
 import com.assistantrh.assistant_rh_api.repository.AffectationRepository;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import com.assistantrh.assistant_rh_api.repository.SituationCarriereRepository;
@@ -86,15 +88,6 @@ public class EmployeService {
         }
 
         return employeRepository.findProfilByUserId(userId);
-    }
-
-    public Optional<Map<String, Object>> rechercherProfilEmploye(
-            String query
-    ) {
-        // Une seule identité exacte, jamais un homonyme choisi au hasard.
-        List<Map<String, Object>> matches =
-                employeRepository.findExactProfileMatches(query);
-        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
     }
 
     public List<Map<String, Object>> rechercherEmployes(

@@ -221,25 +221,4 @@ public class DiplomeRepository {
                 ORDER BY ed.date_obtention DESC NULLS LAST, ed.id DESC
                 """, employeId);
     }
-
-    public List<Map<String, Object>> findCareerTargets() {
-        return jdbcTemplate.queryForList("""
-                SELECT ec.id AS echelon_id,
-                       ec.classe_id,
-                       cl.libelle AS classe,
-                       ec.ordre AS echelon,
-                       ec.duree_min
-                FROM echelon ec
-                JOIN classe cl ON cl.id = ec.classe_id
-                ORDER BY cl.ordre, ec.ordre
-                """);
-    }
-
-    public int setOrdreAcademique(Integer niveauId, Integer ordre) {
-        return jdbcTemplate.update(
-                "UPDATE niveau_diplome SET ordre_academique = ? WHERE id = ?",
-                ordre, niveauId
-        );
-    }
-
 }

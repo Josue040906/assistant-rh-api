@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.ProfilAgentAmbiguException;
 import com.assistantrh.assistant_rh_api.dto.ProfilAgentPersonnelDto;
 import com.assistantrh.assistant_rh_api.repository.DiplomeRepository;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;

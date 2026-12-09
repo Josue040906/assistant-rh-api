@@ -1,5 +1,7 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.ProfilAgentAmbiguException;
+import com.assistantrh.assistant_rh_api.exception.PosteAmbiguException;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;

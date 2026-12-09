@@ -1,7 +1,7 @@
 package com.assistantrh.assistant_rh_api.controller;
 
-import com.assistantrh.assistant_rh_api.service.CinDejaUtiliseException;
-import com.assistantrh.assistant_rh_api.service.ReclassementException;
+import com.assistantrh.assistant_rh_api.exception.CinDejaUtiliseException;
+import com.assistantrh.assistant_rh_api.exception.ReclassementException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.QueryTimeoutException;

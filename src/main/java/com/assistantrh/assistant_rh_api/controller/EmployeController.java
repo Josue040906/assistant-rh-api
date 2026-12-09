@@ -1,5 +1,8 @@
 package com.assistantrh.assistant_rh_api.controller;
 
+import com.assistantrh.assistant_rh_api.dto.AffectationUpdateRequest;
+import com.assistantrh.assistant_rh_api.dto.EmployeUpdateRequest;
+import com.assistantrh.assistant_rh_api.dto.EmployeCreateRequest;
 import com.assistantrh.assistant_rh_api.security.ApiAuthenticationInterceptor;
 import com.assistantrh.assistant_rh_api.service.AffectationService;
 import com.assistantrh.assistant_rh_api.service.EmployeService;
@@ -12,7 +15,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/employes")
@@ -41,13 +43,6 @@ public class EmployeController {
     @GetMapping
     public List<Map<String, Object>> getAllEmployes() {
         return employeService.getAllEmployes();
-    }
-
-    @GetMapping("/profil")
-    public Optional<Map<String, Object>> rechercherProfil(
-            @RequestParam String query
-    ) {
-        return employeService.rechercherProfilEmploye(query);
     }
 
     @GetMapping("/recherche")

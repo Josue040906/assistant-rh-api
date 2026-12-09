@@ -1,4 +1,4 @@
-package com.assistantrh.assistant_rh_api.service;
+package com.assistantrh.assistant_rh_api.exception;
 
 import java.util.List;
 import java.util.Map;

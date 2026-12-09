@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.LocaliteInvalideException;
 import com.assistantrh.assistant_rh_api.model.Localite;
 import com.assistantrh.assistant_rh_api.repository.LocaliteRepository;
 import org.springframework.stereotype.Service;

@@ -1,11 +1,11 @@
 package com.assistantrh.assistant_rh_api.controller;
 
-import com.assistantrh.assistant_rh_api.service.CinDejaUtiliseException;
-import com.assistantrh.assistant_rh_api.service.LocaliteInvalideException;
-import com.assistantrh.assistant_rh_api.service.TelephoneInvalideException;
-import com.assistantrh.assistant_rh_api.service.DiplomeDejaEnregistreException;
-import com.assistantrh.assistant_rh_api.service.ProfilAgentAmbiguException;
-import com.assistantrh.assistant_rh_api.service.ReclassementException;
+import com.assistantrh.assistant_rh_api.exception.CinDejaUtiliseException;
+import com.assistantrh.assistant_rh_api.exception.LocaliteInvalideException;
+import com.assistantrh.assistant_rh_api.exception.TelephoneInvalideException;
+import com.assistantrh.assistant_rh_api.exception.DiplomeDejaEnregistreException;
+import com.assistantrh.assistant_rh_api.exception.ProfilAgentAmbiguException;
+import com.assistantrh.assistant_rh_api.exception.ReclassementException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -72,9 +72,9 @@ public class ApiExceptionHandler {
                 ));
     }
 
-    @ExceptionHandler(com.assistantrh.assistant_rh_api.service.PosteAmbiguException.class)
+    @ExceptionHandler(com.assistantrh.assistant_rh_api.exception.PosteAmbiguException.class)
     public ResponseEntity<Map<String, Object>> gererPosteAmbigu(
-            com.assistantrh.assistant_rh_api.service.PosteAmbiguException exception
+            com.assistantrh.assistant_rh_api.exception.PosteAmbiguException exception
     ) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of(

@@ -38,17 +38,6 @@ public class UtilisateurService {
         this.activiteService = activiteService;
     }
 
-    public Optional<Integer> trouverIdParEmail(String email) {
-
-        if (email == null || email.isBlank()) {
-            return Optional.empty();
-        }
-
-        return utilisateurRepository.findIdByEmail(
-                email.trim()
-        );
-    }
-
     public Optional<Map<String, Object>> authentifier(
             String email,
             String password

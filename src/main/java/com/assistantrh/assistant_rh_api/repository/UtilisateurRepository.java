@@ -16,26 +16,6 @@ public class UtilisateurRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public Optional<Integer> findIdByEmail(String email) {
-        String sql = """
-            SELECT id
-            FROM utilisateur
-            WHERE LOWER(email) = LOWER(?)
-            """;
-
-        return jdbcTemplate.query(
-                sql,
-                ps -> ps.setString(1, email),
-                rs -> {
-                    if (rs.next()) {
-                        return Optional.of(rs.getInt("id"));
-                    }
-
-                    return Optional.empty();
-                }
-        );
-    }
-
     public Optional<UtilisateurLoginData> findForLogin(String email) {
 
         String sql = """

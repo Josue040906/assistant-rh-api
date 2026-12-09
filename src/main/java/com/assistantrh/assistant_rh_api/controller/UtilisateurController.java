@@ -27,27 +27,6 @@ public class UtilisateurController {
         this.bearerTokenService = bearerTokenService;
     }
 
-    @GetMapping("/par-email")
-    public ResponseEntity<Map<String, Object>> trouverParEmail(
-            @RequestParam String email
-    ) {
-
-        return utilisateurService
-                .trouverIdParEmail(email)
-                .map(id -> {
-
-                    Map<String, Object> utilisateur = new HashMap<>();
-
-                    utilisateur.put("id", id);
-                    utilisateur.put("email", email.trim());
-
-                    return ResponseEntity.ok(utilisateur);
-                })
-                .orElseGet(() ->
-                        ResponseEntity.notFound().build()
-                );
-    }
-
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(
             @RequestBody LoginRequest request

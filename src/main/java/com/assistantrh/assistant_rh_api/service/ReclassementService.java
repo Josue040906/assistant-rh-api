@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.ReclassementException;
 import com.assistantrh.assistant_rh_api.repository.DiplomeRepository;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import com.assistantrh.assistant_rh_api.repository.SituationCarriereRepository;
@@ -225,37 +226,6 @@ public class ReclassementService {
             return List.of();
         }
         return reclassementRepository.historiqueEmploye(employeId);
-    }
-
-    public List<Map<String, Object>> obtenirCiblesCarriere(Integer acteurId) {
-        verifierChef(acteurId);
-        return diplomeRepository.findCareerTargets();
-    }
-
-    @Transactional
-    public void configurerOrdreNiveau(
-            Integer acteurId,
-            Integer niveauId,
-            Integer ordreAcademique
-    ) {
-        verifierChef(acteurId);
-        if (niveauId == null || ordreAcademique == null || ordreAcademique <= 0) {
-            throw new IllegalArgumentException(
-                    "Le niveau et son ordre académique positif sont obligatoires."
-            );
-        }
-        if (diplomeRepository.setOrdreAcademique(niveauId, ordreAcademique) != 1) {
-            throw new IllegalArgumentException(
-                    "Le niveau de diplôme demandé n'existe pas."
-            );
-        }
-        activiteService.enregistrer(
-                acteurId,
-                null,
-                "MODIFICATION",
-                "Configuration de l'ordre académique " + ordreAcademique
-                        + " pour le niveau de diplôme " + niveauId
-        );
     }
 
     private EtatReclassement construireEtat(Integer employeId) {
@@ -485,14 +455,6 @@ public class ReclassementService {
                 || !utilisateurRepository.estAgentSpersActif(acteurId)) {
             throw erreur("FORBIDDEN", HttpStatus.FORBIDDEN,
                     "Seul un agent actif autorisé du Service du Personnel peut déclencher un reclassement.");
-        }
-    }
-
-    private void verifierChef(Integer acteurId) {
-        if (acteurId == null || acteurId <= 0
-                || !utilisateurRepository.estChefActif(acteurId)) {
-            throw erreur("FORBIDDEN", HttpStatus.FORBIDDEN,
-                    "Seul un chef actif du Service du Personnel peut configurer les référentiels.");
         }
     }
 
