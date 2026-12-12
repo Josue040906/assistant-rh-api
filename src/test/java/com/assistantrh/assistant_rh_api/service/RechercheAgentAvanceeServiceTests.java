@@ -417,4 +417,17 @@ class RechercheAgentAvanceeServiceTests {
         verify(jdbc).queryForObject(sql.capture(), eq(Integer.class), any(Object[].class));
         assertTrue(sql.getValue().contains("NOT (") && sql.getValue().contains("e.id::text"));
     }
+
+    @Test
+    void uneValeurNumeriqueOuBooleenneSeLitCommeSonTexte() {
+        org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        Object[] arguments = compterEtCapturer("""
+                {"should":[{"field":"id","operator":"EQ","value":277},
+                           {"field":"id","operator":"EQ","value":12.0}],
+                 "minimum_should_match":1}
+                """, sql);
+
+        assertTrue(List.of(arguments).contains("277"));
+        assertTrue(List.of(arguments).contains("12"));
+    }
 }

@@ -526,7 +526,7 @@ public class RechercheAgentAvanceeService {
             sql = "NULLIF(BTRIM((" + champ.sql() + ")::text), '') IS "
                     + (op.equals("IS_EMPTY") ? "" : "NOT ") + "NULL";
         } else if (op.equals("FUZZY_PERSON")) {
-            String query = normalize(required(value, "value"));
+            String query = normalize(scalar(value, "value"));
             if (query.length() < 3 || query.length() > 150) {
                 throw new IllegalArgumentException("Une identité approximative doit contenir 3 à 150 caractères.");
             }
@@ -543,7 +543,7 @@ public class RechercheAgentAvanceeService {
             scores.add(ressemblance);
             for (int i = 0; i < 4; i++) scoreArgs.add(query);
         } else if (op.equals("FUZZY")) {
-            String query = normalize(required(value, "value"));
+            String query = normalize(scalar(value, "value"));
             if (type == RechercheAgentSchema.Type.CODE) query = query.toUpperCase(Locale.ROOT);
             if (query.length() < 3 || query.length() > 150) {
                 throw new IllegalArgumentException("FUZZY exige 3 à 150 caractères.");
@@ -595,7 +595,7 @@ public class RechercheAgentAvanceeService {
                 default -> sql = expression + " <= CURRENT_DATE";
             }
         } else {
-            String normalizedValue = normalize(required(value, "value"));
+            String normalizedValue = normalize(scalar(value, "value"));
             if (type == RechercheAgentSchema.Type.SEXE) {
                 normalizedValue = normalizeSex(normalizedValue);
             } else if (type == RechercheAgentSchema.Type.CODE || type == RechercheAgentSchema.Type.IDENTIFIANT) {
@@ -621,7 +621,7 @@ public class RechercheAgentAvanceeService {
     /** Rang d'un libellé (ou d'un code) du référentiel ordonné ; un nombre est pris tel quel. */
     private int rang(RechercheAgentSchema.Champ champ, String field, Object value) {
         if (value instanceof Number) return integer(value, field);
-        String voulu = normalize(required(value, "value"));
+        String voulu = normalize(scalar(value, "value"));
         List<Map<String, Object>> valeurs = jdbc.queryForList(champ.valeursSql());
         for (Map<String, Object> valeur : valeurs) {
             if (voulu.equals(normalize(String.valueOf(valeur.get("libelle"))))
@@ -713,6 +713,15 @@ public class RechercheAgentAvanceeService {
 
     private String string(Object value, String fallback) {
         return value == null ? fallback : required(value, "valeur").trim();
+    }
+
+    /** Valeur d’une feuille : un texte, ou un nombre ou un booléen JSON lu comme le texte qu’il représente (identifiant 277 ou "277"). */
+    private String scalar(Object value, String name) {
+        if (value instanceof Number number) {
+            return new java.math.BigDecimal(number.toString()).stripTrailingZeros().toPlainString();
+        }
+        if (value instanceof Boolean bool) return bool.toString();
+        return required(value, name);
     }
 
     private String required(Object value, String name) {
