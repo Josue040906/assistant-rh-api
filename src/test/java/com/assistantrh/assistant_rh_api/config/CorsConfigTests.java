@@ -32,7 +32,7 @@ class CorsConfigTests {
     @Test
     void lesAdressesDuFrontViennentDeLaConfiguration() {
         Registre registre = new Registre();
-        String[] origines = {"https://sygpers.vercel.app", "http://localhost:5173"};
+        String[] origines = {"http://sygpers.intranet", "http://localhost:5173"};
         new CorsConfig(origines).addCorsMappings(registre);
 
         assertEquals(List.of(origines), registre.regles().get("/api/**").getAllowedOrigins());

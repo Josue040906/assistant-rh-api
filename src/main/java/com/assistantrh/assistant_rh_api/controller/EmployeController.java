@@ -25,14 +25,17 @@ public class EmployeController {
     private final IdempotenceService idempotenceService;
     private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
     private final com.assistantrh.assistant_rh_api.service.ResponsableService responsables;
+    private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
 
     public EmployeController(
             EmployeService employeService,
             AffectationService affectationService,
             IdempotenceService idempotenceService,
             com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes,
-            com.assistantrh.assistant_rh_api.service.ResponsableService responsables
+            com.assistantrh.assistant_rh_api.service.ResponsableService responsables,
+            com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions
     ) {
+        this.decisions = decisions;
         this.employeService = employeService;
         this.affectationService = affectationService;
         this.idempotenceService = idempotenceService;
@@ -162,24 +165,19 @@ public class EmployeController {
             @RequestBody AffectationUpdateRequest request
     ) {
         demandesOuvertes.verifierAucune(id, "MUTATION");
-        affectationService.modifierAffectation(
-                id,
-                authenticatedUserId,
-                request.posteId(),
-                request.serviceId(),
-                request.lieuTravail(),
-                request.dateEffet(),
-                com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request.signataire()),
-                request.observation()
-        );
-
-        return ResponseEntity.ok(
-                Map.of(
-                        "id", id,
-                        "message",
-                        "Affectation modifiée avec succès."
-                )
-        );
+        String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request.signataire());
+        Map<String, Object> donnees = new java.util.HashMap<>();
+        donnees.put("posteId", request.posteId());
+        donnees.put("serviceId", request.serviceId());
+        donnees.put("lieuTravail", request.lieuTravail());
+        donnees.put("observation", request.observation());
+        return ResponseEntity.ok(decisions.decider("MUTATION", id, authenticatedUserId, request.dateEffet(),
+                reference, donnees, () -> {
+                    affectationService.modifierAffectation(id, authenticatedUserId, request.posteId(),
+                            request.serviceId(), request.lieuTravail(), decisions.aujourdhui(), reference,
+                            request.observation());
+                    return Map.of("id", id, "message", "Affectation modifiée avec succès.");
+                }));
     }
 
     @GetMapping("/{id:\\d+}/affectation")

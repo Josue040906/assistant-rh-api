@@ -14,9 +14,14 @@ public class AvancementController {
     private final AvancementService avancementService;
     private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
 
-    public AvancementController(AvancementService avancementService, com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes) {
+    private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
+
+    public AvancementController(AvancementService avancementService,
+                                com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes,
+                                com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions) {
         this.avancementService = avancementService;
         this.demandesOuvertes = demandesOuvertes;
+        this.decisions = decisions;
     }
 
     @GetMapping("/api/carrieres/employes/{id:\\d+}/avancement")
@@ -38,8 +43,9 @@ public class AvancementController {
             @RequestBody DateEffetRequest request
     ) {
         demandesOuvertes.verifierAucune(id, "AVANCEMENT");
-        return avancementService.confirmer(id, acteurId, request.dateEffet(),
-                com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request.signataire()));
+        String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request.signataire());
+        return decisions.decider("AVANCEMENT", id, acteurId, request.dateEffet(), reference, Map.of(),
+                () -> avancementService.confirmer(id, acteurId, decisions.aujourdhui(), reference));
     }
 
     /** La date d'effet et le signataire de la décision. */

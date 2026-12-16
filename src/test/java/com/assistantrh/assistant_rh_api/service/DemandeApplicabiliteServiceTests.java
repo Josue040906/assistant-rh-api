@@ -162,7 +162,7 @@ class DemandeApplicabiliteServiceTests {
     @Test
     void uneTitularisationDUnAgentDejaFonctionnaireEstEmpechee() {
         situation(4, LocalDate.now().minusYears(1));
-        when(titularisation.analyser(42)).thenReturn(Map.of("possible", false,
+        when(titularisation.analyser(42, demain)).thenReturn(Map.of("possible", false,
                 "raison", "L'agent est déjà fonctionnaire."));
 
         assertEquals(Optional.of("L'agent est déjà fonctionnaire."), service.empechement("TITULARISATION", 42,

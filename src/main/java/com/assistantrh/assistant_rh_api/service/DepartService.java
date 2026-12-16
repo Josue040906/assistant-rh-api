@@ -52,7 +52,21 @@ public class DepartService {
         if (!MOTIFS.contains(code)) {
             throw new IllegalArgumentException("Choisissez le motif du départ.");
         }
-        String reference = DecisionSignee.texte(signataire);
+        return enregistrerDecision(employeId, acteurId, dateDepart, code, DecisionSignee.texte(signataire), observation);
+    }
+
+    /** Le départ, avec la référence de la décision déjà formée (décision directe ou programmée). */
+    @Transactional
+    public Map<String, Object> enregistrerDecision(Integer employeId, Integer acteurId, LocalDate dateDepart,
+                                                   String motif, String reference, String observation) {
+        if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
+            throw new IllegalArgumentException(
+                    "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel.");
+        }
+        String code = motif == null ? "" : motif.trim().toUpperCase(Locale.ROOT);
+        if (!MOTIFS.contains(code)) {
+            throw new IllegalArgumentException("Choisissez le motif du départ.");
+        }
         if (employeId == null || !situationRepository.verrouillerEmploye(employeId)) {
             throw new IllegalArgumentException("L'agent demandé n'existe pas.");
         }

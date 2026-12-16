@@ -79,6 +79,14 @@ public class ReclassementService {
         return formaterProposition(construireEtat(employeId));
     }
 
+    /** Ce qui empêche de décider un reclassement pour l'agent : vide s'il en faut un. */
+    public java.util.Optional<String> empechement(Integer employeId) {
+        verifierEmployeId(employeId);
+        return construireEtat(employeId).changementNecessaire()
+                ? java.util.Optional.empty()
+                : java.util.Optional.of("Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes.");
+    }
+
     /** referenceActe : la décision signée qui décide le reclassement. */
     @Transactional
     public Map<String, Object> confirmer(

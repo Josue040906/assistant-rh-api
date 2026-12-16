@@ -49,7 +49,28 @@ public class AvancementService {
             throw new IllegalArgumentException("L'identifiant de l'agent est invalide.");
         }
         return situationRepository.findSituationActuelle(employeId)
-                .map(this::construireAnalyse);
+                .map(situation -> construireAnalyse(situation, LocalDate.now()));
+    }
+
+    /**
+     * Ce qui empêche l'avancement de l'agent de prendre effet à cette date :
+     * la durée minimale doit être accomplie au jour de l'effet, et l'effet doit
+     * suivre le début de l'échelon actuel. Vide si l'avancement est possible.
+     */
+    public Optional<String> empechementAu(Integer employeId, LocalDate dateEffet) {
+        Optional<Map<String, Object>> situation = situationRepository.findSituationActuelle(employeId);
+        if (situation.isEmpty()) {
+            return Optional.of("Aucune situation de carrière actuelle ne permet un avancement.");
+        }
+        Map<String, Object> analyse = construireAnalyse(situation.get(), dateEffet);
+        if (!Boolean.TRUE.equals(analyse.get("eligible"))) {
+            return Optional.of(String.join(" ", lireMotifs(analyse.get("motifs"))));
+        }
+        LocalDate debut = convertirDate(lireMap(analyse.get("situationActuelle")).get("dateDebut"));
+        if (!dateEffet.isAfter(debut)) {
+            return Optional.of("La date d'effet doit être postérieure au début de l'échelon actuel.");
+        }
+        return Optional.empty();
     }
 
     @Transactional
@@ -84,7 +105,7 @@ public class AvancementService {
 
         Map<String, Object> analyse = situationRepository
                 .findSituationActuelle(employeId)
-                .map(this::construireAnalyse)
+                .map(situation -> construireAnalyse(situation, dateEffet))
                 .orElseThrow(() -> new IllegalStateException(
                         "Aucune situation de carrière actuelle ne permet un avancement."
                 ));
@@ -171,9 +192,9 @@ public class AvancementService {
         );
     }
 
-    private Map<String, Object> construireAnalyse(Map<String, Object> situation) {
+    /** L'éligibilité au jour « au » : aujourd'hui pour l'analyse, la date d'effet pour une décision. */
+    private Map<String, Object> construireAnalyse(Map<String, Object> situation, LocalDate au) {
         LocalDate debut = convertirDate(situation.get("date_debut"));
-        LocalDate au = LocalDate.now();
         long moisEcoules = Math.max(0, ChronoUnit.MONTHS.between(debut, au));
         Object dureeValeur = situation.get("duree_min");
         Long dureeAnnees = dureeValeur instanceof Number number
@@ -226,6 +247,7 @@ public class AvancementService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("situationActuelle", actuelle);
         result.put("dateCalcul", au);
+        result.put("possibleLe", dureeMois == null ? null : debut.plusMonths(dureeMois));
         result.put("moisEcoules", moisEcoules);
         result.put("dureeMinAnnees", dureeAnnees);
         result.put("dureeMinMois", dureeMois);

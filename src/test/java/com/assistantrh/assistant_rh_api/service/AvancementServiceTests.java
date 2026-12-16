@@ -127,6 +127,19 @@ class AvancementServiceTests {
         );
     }
 
+    @Test
+    void lEligibiliteSeCalculeAuJourDeLEffet() {
+        // Échelon commencé il y a 3 ans, durée minimale 4 ans : possible dans un an, pas avant.
+        when(situationRepository.findSituationActuelle(9)).thenReturn(Optional.of(situationActuelle(4)));
+        when(situationRepository.findEchelonSuivant(2, 1))
+                .thenReturn(Optional.of(Map.of("id", 15, "classe_id", 2, "ordre", 2)));
+        LocalDate possible = LocalDate.now().minusYears(3).plusYears(4);
+
+        assertTrue(service.empechementAu(9, possible.minusDays(1)).orElseThrow()
+                .contains("n'est pas atteinte"));
+        assertEquals(Optional.empty(), service.empechementAu(9, possible));
+    }
+
     private Map<String, Object> situationActuelle(Integer dureeMin) {
         Map<String, Object> situation = new HashMap<>();
         situation.put("historique_id", 21);

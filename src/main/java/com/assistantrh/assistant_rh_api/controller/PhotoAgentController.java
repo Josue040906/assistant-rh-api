@@ -11,8 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Les photos des agents, lues dans le stockage des fichiers (dossier local ou
- * Supabase). L'accès reste réservé aux utilisateurs connectés : l'intercepteur
+ * Les photos des agents, lues dans le stockage des fichiers (dossier uploads/). L'accès reste réservé aux utilisateurs connectés : l'intercepteur
  * d'authentification protège /uploads/employes/**.
  */
 @RestController

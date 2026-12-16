@@ -99,6 +99,14 @@ public class DocumentCycleService {
         if (acceptee && dateEffet != null && "CONGE".equals(document.get("type_code"))) {
             throw new IllegalArgumentException("Les dates d'un congé sont celles de la demande.");
         }
+        // Une décision prend effet aujourd'hui ou plus tard : elle s'appliquera automatiquement ce jour-là.
+        LocalDate effetRetenu = dateEffet != null ? dateEffet : date(document.get("date_effet"));
+        if (acceptee && effetRetenu != null && effetRetenu.isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException(dateEffet != null
+                    ? "La date d'effet accordée ne peut pas être passée : choisissez aujourd'hui ou une date à venir."
+                    : "La date d'effet demandée (" + effetRetenu.format(JOUR) + ") est passée :"
+                            + " indiquez une date d'effet accordée, aujourd'hui ou plus tard.");
+        }
         if (acceptee) {
             // Entre la demande et la réponse, la situation de l'agent a pu changer.
             LocalDate effetAccorde = dateEffet != null ? dateEffet : date(document.get("date_effet"));

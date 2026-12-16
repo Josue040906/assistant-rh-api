@@ -8,9 +8,8 @@ import java.util.regex.Pattern;
  * scannées, PDF des demandes. Une clé désigne un fichier, sous la forme
  * « dossier/nom » (par exemple « employes/agent-3-….jpg »).
  * <p>
- * Sur un poste de développement, les fichiers vont dans le dossier uploads/ ;
- * en ligne, dans un stockage privé (Supabase), car le disque de l'hébergeur
- * est effacé à chaque redémarrage. Voir {@link StockageConfig}.
+ * Les fichiers vont dans le dossier uploads/ (voir {@link StockageConfig}) ;
+ * l'interface isole ce choix du reste de l'API.
  */
 public interface StockageFichiers {
 

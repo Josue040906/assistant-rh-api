@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -129,13 +130,33 @@ class DocumentCycleServiceTests {
 
     @Test
     void lAcceptationVerifieLaDemandeALaDateAccordee() {
+        LocalDate accordee = LocalDate.now().plusDays(5);
         demande("MUTATION", "CREE", 5, LocalDate.now().plusDays(10), Map.of());
-        when(documents.enregistrerDecision(9L, "ACCEPTE", "Le Directeur", hier, null, hier, 5)).thenReturn(true);
+        when(documents.enregistrerDecision(9L, "ACCEPTE", "Le Directeur", hier, null, accordee, 5)).thenReturn(true);
 
-        service.deciderDocument(9L, 5, true, "Le Directeur", hier, null, hier);
+        service.deciderDocument(9L, 5, true, "Le Directeur", hier, null, accordee);
 
         verify(applicabilite).empechement(org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
-                document -> hier.equals(document.get("date_effet"))));
+                document -> accordee.equals(document.get("date_effet"))));
+    }
+
+    @Test
+    void uneDateDEffetPasseeNePeutPasEtreAccordee() {
+        demande("MUTATION", "CREE", 5, LocalDate.now().plusDays(10), Map.of());
+
+        assertEquals("La date d'effet accordée ne peut pas être passée : choisissez aujourd'hui ou une date à venir.",
+                assertThrows(IllegalArgumentException.class,
+                        () -> service.deciderDocument(9L, 5, true, "Le Directeur", hier, null, hier)).getMessage());
+        verify(documents, never()).enregistrerDecision(anyLong(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void uneDemandeDontLaDateEstPasseeExigeUneDateAccordee() {
+        demande("AVANCEMENT", "CREE", 5, hier, Map.of());
+
+        assertTrue(assertThrows(IllegalArgumentException.class,
+                () -> service.deciderDocument(9L, 5, true, "Le Directeur", hier, null, null)).getMessage()
+                .contains("est passée : indiquez une date d'effet accordée"));
     }
 
     @Test
@@ -153,10 +174,11 @@ class DocumentCycleServiceTests {
     @Test
     void laReponseAccepteeSEnregistreAvecSonSignataireEtLaDateAccordee() {
         demande("AVANCEMENT", "CREE", 5, LocalDate.now().plusDays(10), Map.of());
+        LocalDate accordee = LocalDate.now().plusDays(5);
         when(documents.enregistrerDecision(9L, "ACCEPTE", "Le Directeur des RH",
-                hier, null, hier, 5)).thenReturn(true);
+                hier, null, accordee, 5)).thenReturn(true);
 
-        service.deciderDocument(9L, 5, true, " Le Directeur des RH ", hier, null, hier);
+        service.deciderDocument(9L, 5, true, " Le Directeur des RH ", hier, null, accordee);
 
         verify(notifications).notifierDecision(9L, 5, true);
         verify(activites).enregistrer(eq(5), eq(42), eq("ACCEPTATION_DOCUMENT"), any());

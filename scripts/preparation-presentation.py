@@ -3,11 +3,17 @@
 Crée par l'API (comme l'interface, avec leurs PDF) les demandes à montrer,
 chacune à une étape différente du cycle :
   - une demande de congé sans réponse          (saisir la réponse signée)
-  - une demande de retraite sans réponse        (accepter puis appliquer)
-  - une demande d'avancement acceptée, à appliquer aujourd'hui
-  - une demande de titularisation acceptée, à appliquer aujourd'hui
+  - une demande de retraite sans réponse        (accepter : appliquée aujourd'hui, ou programmée)
+  - une demande d'avancement acceptée, effet dans cinq jours (rappel « moins d'une semaine »)
+  - une demande de titularisation acceptée, effet dans cinq jours
   - une demande de mutation acceptée, effet dans deux semaines
   - une demande devenue impossible (agent parti depuis) : à annuler
+et une décision directe programmée : l'avancement d'un agent dont l'ancienneté
+sera atteinte dans le mois, programmé à ce jour-là (rappel « moins d'un mois »).
+
+Une date d'effet est aujourd'hui ou à venir ; une décision acceptée ou programmée
+s'applique automatiquement à sa date. Les rappels sont créés au démarrage de l'API
+et à chacun de ses passages horaires (5e minute de chaque heure).
 
 Usage : python scripts/preparation-presentation.py [URL de l'API]   (défaut http://localhost:8080)
 Le secret JWT est lu dans le .env de l'API, jamais affiché.
@@ -111,11 +117,12 @@ demande('CONGE', libre(0), {'dateDebut': jour(10), 'dateFin': jour(19), 'motif':
 demande('RETRAITE', agent('RETRAITE_POSSIBLE'), {'dateDepartSouhaitee': jour(35), 'motif': 'Droit à la retraite atteint'},
         'DEMANDE_SANS_REPONSE')
 
-# Acceptées, à appliquer aujourd'hui : avancement et titularisation.
-accepter(demande('AVANCEMENT', agent('AVANCEMENT_PRET', 2), {'motif': 'Ancienneté atteinte', 'dateEffetSouhaitee': jour()},
-                 'DEMANDE_A_APPLIQUER'), jour())
-accepter(demande('TITULARISATION', agent('TITULARISATION_PRETE', 2), {'motif': 'Stage accompli', 'dateEffetSouhaitee': jour()},
-                 'DEMANDE_A_APPLIQUER'), jour())
+# Acceptées, effet dans cinq jours : avancement et titularisation, appliqués automatiquement ce jour-là.
+# (Une date d'effet d'aujourd'hui serait appliquée dès l'acceptation, ou au passage horaire suivant.)
+accepter(demande('AVANCEMENT', agent('AVANCEMENT_PRET', 2), {'motif': 'Ancienneté atteinte', 'dateEffetSouhaitee': jour(5)},
+                 'DEMANDE_ACCEPTEE_A_VENIR'), jour(5))
+accepter(demande('TITULARISATION', agent('TITULARISATION_PRETE', 2), {'motif': 'Stage accompli', 'dateEffetSouhaitee': jour(5)},
+                 'DEMANDE_ACCEPTEE_A_VENIR'), jour(5))
 
 # Acceptée, effet dans deux semaines : une mutation vers le poste libre de Gestionnaire RH.
 poste = sql("SELECT p.id || '|' || p.service_id FROM poste p JOIN division dv ON dv.id = p.division_id "
@@ -124,11 +131,24 @@ accepter(demande('MUTATION', libre(1), {'serviceSouhaiteId': int(poste[1]), 'pos
                                         'dateEffetSouhaitee': jour(14), 'motif': 'Renforcer la gestion des carrières'},
                  'DEMANDE_ACCEPTEE_A_VENIR'), jour(14))
 
-# Devenue impossible : un congé demandé, puis l'agent est parti (mise en disponibilité).
+# Devenue impossible : un congé demandé, puis l'agent est parti (démission constatée hier :
+# un fait constaté peut porter une date passée, contrairement à une décision).
 partant = libre(2)
 demande('CONGE', partant, {'dateDebut': jour(20), 'dateFin': jour(24), 'motif': 'Congé'}, 'DEMANDE_IMPOSSIBLE')
 appel('POST', f'/api/employes/{partant}/depart',
-      {'dateDepart': jour(-1), 'motif': 'DISPONIBILITE', 'signataire': signataire, 'observation': 'Disponibilité pour convenances personnelles (démonstration)'})
+      {'dateDepart': jour(-1), 'motif': 'DEMISSION', 'signataire': signataire, 'observation': 'Démission (démonstration)'})
+
+# Décision directe programmée avant l'ancienneté : le second agent « ancienneté dans le mois »
+# avance le jour où il l'atteint (le premier reste libre pour le montrer en direct).
+programme = agent('ANCIENNETE_DANS_LE_MOIS', 2)
+analyse = appel('GET', f'/api/carrieres/employes/{programme}/avancement')
+decision = appel('POST', f'/api/carrieres/employes/{programme}/avancement',
+                 {'dateEffet': analyse['possibleLe'], 'signataire': signataire})
+sql(f"INSERT INTO demo_scenario (scenario, employe_id, detail) VALUES ('DECISION_PROGRAMMEE', {programme}, "
+    f"'avancement au {analyse['possibleLe']}')")
+print(decision.get('message'))
 
 print(sql("SELECT d.scenario || ' | ' || e.matricule || ' | ' || concat_ws(' ', e.prenom, e.nom) || ' | ' || coalesce(d.detail, '') "
-          "FROM demo_scenario d JOIN employe e ON e.id = d.employe_id WHERE d.scenario LIKE 'DEMANDE%' ORDER BY d.scenario"))
+          "FROM demo_scenario d JOIN employe e ON e.id = d.employe_id "
+          "WHERE d.scenario LIKE 'DEMANDE%' OR d.scenario = 'DECISION_PROGRAMMEE' ORDER BY d.scenario"))
+print("Rappels et notifications : redémarrez l'API, ou attendez son passage horaire (5e minute de chaque heure).")

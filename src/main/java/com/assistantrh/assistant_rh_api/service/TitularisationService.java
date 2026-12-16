@@ -50,6 +50,22 @@ public class TitularisationService {
     }
 
     public Map<String, Object> analyser(Integer employeId) {
+        Map<String, Object> analyse = analyser(employeId, LocalDate.now());
+        // Pas encore possible faute de durée accomplie : programmable pour le jour où elle le sera.
+        if (!Boolean.TRUE.equals(analyse.get("possible")) && analyse.get("possibleLe") instanceof LocalDate le
+                && le.isAfter(LocalDate.now())) {
+            Map<String, Object> plusTard = analyser(employeId, le);
+            if (Boolean.TRUE.equals(plusTard.get("possible")) && plusTard.get("suggestion") != null) {
+                Map<String, Object> resultat = new LinkedHashMap<>(analyse);
+                resultat.put("programmable", Map.of("des", le, "suggestion", plusTard.get("suggestion")));
+                return resultat;
+            }
+        }
+        return analyse;
+    }
+
+    /** La titularisation au jour « au » : la durée minimale du grade actuel doit être accomplie ce jour-là. */
+    public Map<String, Object> analyser(Integer employeId, LocalDate au) {
         if (employeId == null || employeId <= 0) {
             throw new IllegalArgumentException("L'identifiant de l'agent est invalide.");
         }
@@ -77,7 +93,7 @@ public class TitularisationService {
             raison = "L'agent n'a pas de situation de carrière en cours.";
         } else if (options.isEmpty()) {
             raison = "La catégorie de l'agent n'a pas de grade de fonctionnaire dans la grille indiciaire.";
-        } else if (possibleLe != null && possibleLe.isAfter(LocalDate.now())) {
+        } else if (possibleLe != null && possibleLe.isAfter(au)) {
             raison = "La durée minimale du grade " + situation.get().get("grade_code") + " ("
                     + situation.get().get("duree_min") + " an" + (((Number) situation.get().get("duree_min")).intValue() > 1 ? "s" : "")
                     + ") n'est pas encore accomplie : titularisation possible à partir du " + possibleLe.format(JOUR) + ".";
@@ -120,7 +136,7 @@ public class TitularisationService {
         if (employeId == null || !situationRepository.verrouillerEmploye(employeId)) {
             throw new IllegalArgumentException("L'agent demandé n'existe pas.");
         }
-        Map<String, Object> analyse = analyser(employeId);
+        Map<String, Object> analyse = analyser(employeId, dateEffet);
         if (!Boolean.TRUE.equals(analyse.get("possible"))) {
             throw new IllegalArgumentException(String.valueOf(analyse.get("raison")));
         }

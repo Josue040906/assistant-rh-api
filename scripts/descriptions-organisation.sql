@@ -2,7 +2,7 @@
 -- avec les mots que les agents emploient (paie, congés, réseaux, marchés…),
 -- pour que chacun — et Band'IAkam — reconnaisse une structure à ce qu'elle fait.
 -- Remplace aussi les accents abîmés de cinq services (« pr‚paration »).
--- Données métier : à appliquer à la main, avec accord (local, puis Neon).
+-- Données métier : à appliquer à la main, avec accord (base locale, puis base du serveur).
 -- Sauvegarde des anciennes descriptions : D:\Projets\sauvegardes\descriptions-organisation-avant-20261118.csv
 BEGIN;
 

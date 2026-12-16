@@ -7,7 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Les adresses du front autorisées à appeler l'API : CORS_ALLOWED_ORIGINS,
- * séparées par des virgules (en ligne : l'adresse Vercel ; en local : Vite).
+ * séparées par des virgules (sur le serveur : l'adresse de l'interface ; en local : Vite).
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {

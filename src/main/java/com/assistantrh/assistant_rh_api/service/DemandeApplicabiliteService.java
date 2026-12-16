@@ -54,6 +54,15 @@ public class DemandeApplicabiliteService {
         this.titularisationService = titularisationService;
     }
 
+    private com.assistantrh.assistant_rh_api.repository.DecisionProgrammeeRepository decisionsProgrammees;
+
+    /** Les décisions déjà programmées : une demande ne double pas une décision qui attend son jour. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDecisionsProgrammees(
+            com.assistantrh.assistant_rh_api.repository.DecisionProgrammeeRepository decisionsProgrammees) {
+        this.decisionsProgrammees = decisionsProgrammees;
+    }
+
     /** La même vérification pour une demande enregistrée (ligne de trouverPourCycle). */
     public Optional<String> empechement(Map<String, Object> document) {
         Object id = document.get("id");
@@ -94,6 +103,16 @@ public class DemandeApplicabiliteService {
         Optional<String> double_ = demandeEnDouble(typeCode, employeId, donnees, documentId);
         if (double_.isPresent()) {
             return double_;
+        }
+        if (decisionsProgrammees != null
+                && java.util.Set.of("AVANCEMENT", "TITULARISATION", "MUTATION", "RETRAITE").contains(typeCode)) {
+            Optional<Map<String, Object>> programmee = decisionsProgrammees.programmee(employeId, typeCode);
+            if (programmee.isPresent()) {
+                Object jour = programmee.get().get("date_effet");
+                return Optional.of("Une décision est déjà programmée pour cette opération"
+                        + (jour instanceof java.sql.Date sql ? " au " + sql.toLocalDate().format(JOUR) : "")
+                        + " : annulez-la d'abord si elle ne vaut plus.");
+            }
         }
         return switch (typeCode) {
             case "AVANCEMENT" -> empechementSurLaSituation(employeId, donnees, dateEffet, "de l'échelon actuel");
@@ -206,7 +225,9 @@ public class DemandeApplicabiliteService {
         if (situation.isPresent()) {
             return situation;
         }
-        Map<String, Object> analyse = titularisationService.analyser(employeId);
+        Map<String, Object> analyse = dateEffet == null
+                ? titularisationService.analyser(employeId)
+                : titularisationService.analyser(employeId, dateEffet);
         return Boolean.TRUE.equals(analyse.get("possible"))
                 ? Optional.empty()
                 : Optional.of(String.valueOf(analyse.get("raison")));

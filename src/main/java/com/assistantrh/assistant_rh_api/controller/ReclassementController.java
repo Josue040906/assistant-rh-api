@@ -12,9 +12,11 @@ import java.util.Map;
 public class ReclassementController {
 
     private final ReclassementService reclassementService;
+    private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
 
-    public ReclassementController(ReclassementService reclassementService) {
+    public ReclassementController(ReclassementService reclassementService, com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions) {
         this.reclassementService = reclassementService;
+        this.decisions = decisions;
     }
 
     @GetMapping("/api/carrieres/employes/{id:\\d+}/reclassement")
@@ -36,10 +38,11 @@ public class ReclassementController {
             Integer acteurId,
             @RequestBody(required = false) DateEffetRequest request
     ) {
-        return reclassementService.confirmer(
-                id, acteurId, request == null ? null : request.dateEffet(),
-                com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request == null ? null : request.signataire())
-        );
+        String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(
+                request == null ? null : request.signataire());
+        return decisions.decider("RECLASSEMENT", id, acteurId, request == null ? null : request.dateEffet(),
+                reference, Map.of(),
+                () -> reclassementService.confirmer(id, acteurId, decisions.aujourdhui(), reference));
     }
 
     @GetMapping("/api/carrieres/employes/{id:\\d+}/historique-reclassements")

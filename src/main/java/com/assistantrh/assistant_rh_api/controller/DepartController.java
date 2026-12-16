@@ -17,8 +17,11 @@ public class DepartController {
 
     private final DepartService departs;
 
-    public DepartController(DepartService departs) {
+    private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
+
+    public DepartController(DepartService departs, com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions) {
         this.departs = departs;
+        this.decisions = decisions;
     }
 
     @PostMapping("/api/employes/{id:\\d+}/depart")
@@ -27,7 +30,7 @@ public class DepartController {
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId,
             @RequestBody DepartRequest requete
     ) {
-        return departs.enregistrer(id, acteurId, requete.dateDepart(), requete.motif(), requete.signataire(),
+        return decisions.deciderDepart(id, acteurId, requete.dateDepart(), requete.motif(), requete.signataire(),
                 requete.observation());
     }
 

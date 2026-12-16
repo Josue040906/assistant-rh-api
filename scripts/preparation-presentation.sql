@@ -8,13 +8,19 @@
 -- (table demo_scenario), pour écrire le guide de démonstration.
 --
 -- Après ce script : scripts/preparation-presentation.py crée les
--- demandes (par l'API, avec leurs PDF) et recalcule les notifications.
+-- demandes et une décision programmée (par l'API, avec leurs PDF).
+-- Les notifications (rappels compris) se recalculent ensuite : redémarrer
+-- l'API, ou attendre son passage horaire (à la 5e minute de chaque heure).
 -- =====================================================================
 \set ON_ERROR_STOP on
 BEGIN;
 
 DROP TABLE IF EXISTS demo_scenario;
 CREATE TABLE demo_scenario (scenario TEXT NOT NULL, employe_id INTEGER, poste_id INTEGER, detail TEXT);
+
+-- Les décisions programmées d'une présentation précédente ne s'appliqueront pas.
+UPDATE decision_programmee SET statut = 'ANNULEE', motif = 'Préparation présentation', traitee_le = now()
+WHERE statut = 'PROGRAMMEE';
 
 -- Agents qu'on peut librement modifier : en activité, sans compte de connexion,
 -- sans poste de responsable (chefs et directeurs gardent leur histoire).
@@ -33,7 +39,7 @@ WHERE agent_en_activite(e.id)
 -- Le départ fabriqué par la préparation précédente (demande « impossible ») est annulé :
 -- l'agent reprend son affectation et sa période de carrière.
 CREATE TEMP TABLE depart_demo AS
-SELECT employe_id FROM depart_agent WHERE observation = 'Disponibilité pour convenances personnelles (démonstration)';
+SELECT employe_id FROM depart_agent WHERE observation LIKE '%(démonstration)';
 UPDATE affectation a SET date_fin = NULL
 WHERE a.id IN (SELECT DISTINCT ON (employe_id) id FROM affectation
                WHERE employe_id IN (SELECT employe_id FROM depart_demo) ORDER BY employe_id, date_debut DESC, id DESC);
