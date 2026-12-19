@@ -261,6 +261,12 @@ public class DemandeApplicabiliteService {
             return Optional.of("Solde insuffisant : " + solde.stripTrailingZeros().toPlainString()
                     + " jours disponibles au " + debut.format(JOUR) + ", " + jours + " demandés.");
         }
+        // Une nouvelle demande ne prend pas les jours d'un congé déjà accordé plus tard dans l'année.
+        if (documentId == null) {
+            return congeService.congeAccordeMenace(employeId, debut, jours)
+                    .map(conge -> "Ces jours sont réservés : le congé déjà accordé " + conge
+                            + ", n'aurait plus un solde suffisant.");
+        }
         return Optional.empty();
     }
 

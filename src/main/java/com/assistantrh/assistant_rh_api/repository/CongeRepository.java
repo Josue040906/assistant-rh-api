@@ -67,6 +67,62 @@ public class CongeRepository {
                 """, employeId, annee);
     }
 
+    /**
+     * Les congés accordés qui n'ont pas encore commencé (demandes acceptées, appliquées à leur
+     * premier jour) : leurs jours ne sont plus disponibles pour un autre congé de la même année.
+     */
+    public List<Map<String, Object>> congesReserves(Integer employeId, int annee) {
+        return jdbcTemplate.queryForList("""
+                SELECT d.reference_document,
+                       (d.donnees ->> 'dateDebut')::date AS date_debut,
+                       (d.donnees ->> 'dateFin')::date - (d.donnees ->> 'dateDebut')::date + 1 AS jours
+                FROM document d
+                JOIN type_document td ON td.id = d.type_document_id
+                WHERE d.employe_id = ? AND td.code = 'CONGE' AND d.statut = 'ACCEPTE'
+                  AND (d.donnees ->> 'dateDebut')::date >= CURRENT_DATE
+                  AND EXTRACT(YEAR FROM (d.donnees ->> 'dateDebut')::date) = ?
+                ORDER BY 2
+                """, employeId, annee);
+    }
+
+    /**
+     * Les jours, d'aujourd'hui à la fin de l'année suivante, où un congé de cette durée peut
+     * commencer : acquis moins pris moins réservé suffisant, dans une seule année, sans chevaucher
+     * un congé pris ni une demande de congé en cours.
+     */
+    public List<LocalDate> joursPossibles(Integer employeId, int jours) {
+        return jdbcTemplate.queryForList("""
+                SELECT j.jour
+                FROM employe e
+                CROSS JOIN type_document td
+                CROSS JOIN LATERAL (
+                    SELECT g::date AS jour
+                    FROM generate_series(CURRENT_DATE,
+                         date_trunc('year', CURRENT_DATE) + INTERVAL '2 years' - INTERVAL '1 day', INTERVAL '1 day') g
+                ) j
+                WHERE e.id = ? AND td.code = 'CONGE' AND td.jours_conge_par_mois IS NOT NULL
+                  AND EXTRACT(YEAR FROM j.jour) = EXTRACT(YEAR FROM j.jour + (? - 1))
+                  AND (""" + ACQUIS.replace("?::date", "j.jour") + """
+                )
+                      - COALESCE((SELECT SUM(c.jours) FROM conge c WHERE c.employe_id = e.id
+                                   AND EXTRACT(YEAR FROM c.date_debut) = EXTRACT(YEAR FROM j.jour)), 0)
+                      - COALESCE((SELECT SUM((d.donnees ->> 'dateFin')::date - (d.donnees ->> 'dateDebut')::date + 1)
+                                  FROM document d JOIN type_document t ON t.id = d.type_document_id
+                                  WHERE d.employe_id = e.id AND t.code = 'CONGE' AND d.statut = 'ACCEPTE'
+                                    AND (d.donnees ->> 'dateDebut')::date >= CURRENT_DATE
+                                    AND (d.donnees ->> 'dateDebut')::date < j.jour
+                                    AND EXTRACT(YEAR FROM (d.donnees ->> 'dateDebut')::date) = EXTRACT(YEAR FROM j.jour)), 0)
+                      >= ?
+                  AND NOT EXISTS (SELECT 1 FROM conge c WHERE c.employe_id = e.id
+                                   AND c.date_debut <= j.jour + (? - 1) AND c.date_fin >= j.jour)
+                  AND NOT EXISTS (SELECT 1 FROM document d JOIN type_document t ON t.id = d.type_document_id
+                                  WHERE d.employe_id = e.id AND t.code = 'CONGE' AND d.statut IN ('CREE', 'ACCEPTE')
+                                    AND (d.donnees ->> 'dateDebut')::date <= j.jour + (? - 1)
+                                    AND (d.donnees ->> 'dateFin')::date >= j.jour)
+                ORDER BY j.jour
+                """, LocalDate.class, employeId, jours, jours, jours, jours);
+    }
+
     /** Fin du congé en cours aujourd'hui, s'il y en a un. */
     public Optional<LocalDate> enCongeJusquau(Integer employeId) {
         return jdbcTemplate.queryForList("""

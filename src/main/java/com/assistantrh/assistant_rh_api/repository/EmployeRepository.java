@@ -73,6 +73,12 @@ public class EmployeRepository {
                  JOIN grille_indiciaire gi ON gi.echelon_id = h.echelon_id AND gi.categorie_id = h.categorie_id
                  WHERE h.employe_id = e.id AND h.date_fin IS NULL
                  ORDER BY h.date_debut DESC LIMIT 1) AS indice,
+                (SELECT h.date_debut FROM historique_carriere h
+                 WHERE h.employe_id = e.id AND h.date_fin IS NULL
+                 ORDER BY h.date_debut DESC LIMIT 1) AS grade_depuis,
+                (SELECT ec.duree_min FROM historique_carriere h JOIN echelon ec ON ec.id = h.echelon_id
+                 WHERE h.employe_id = e.id AND h.date_fin IS NULL
+                 ORDER BY h.date_debut DESC LIMIT 1) AS grade_duree_min,
 
                 te.nom AS type_emploi,
                 te.peut_diriger,

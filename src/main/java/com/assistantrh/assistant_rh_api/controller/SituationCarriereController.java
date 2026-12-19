@@ -121,6 +121,22 @@ public class SituationCarriereController {
         }
     }
 
+    /** Le premier jour où un congé de cette durée peut commencer ; « jour » est vide s'il n'y en a pas. */
+    @GetMapping("/api/carrieres/employes/{id:\\d+}/conges/premier-jour")
+    public ResponseEntity<Map<String, Object>> premierJourConge(
+            @PathVariable Integer id,
+            @RequestParam int jours
+    ) {
+        try {
+            Map<String, Object> reponse = new java.util.LinkedHashMap<>();
+            reponse.put("jours", jours);
+            reponse.put("jour", congeService.premierJourPossible(id, jours).orElse(null));
+            return ResponseEntity.ok(reponse);
+        } catch (IllegalArgumentException erreur) {
+            return ResponseEntity.badRequest().body(Map.of("message", erreur.getMessage()));
+        }
+    }
+
     /** Années de service exigées, date à laquelle l'agent les atteint, départ déjà pris. */
     @GetMapping("/api/carrieres/employes/{id:\\d+}/retraite")
     public Map<String, Object> analyserRetraite(@PathVariable Integer id) {

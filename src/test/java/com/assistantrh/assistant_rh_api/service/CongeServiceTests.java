@@ -74,4 +74,41 @@ class CongeServiceTests {
         assertThrows(IllegalArgumentException.class,
                 () -> service.prendreConge(42, 5, debut, LocalDate.of(2027, 1, 3), null, null));
     }
+
+    private static Map<String, Object> accorde(String reference, LocalDate date, int jours) {
+        return Map.of("reference_document", reference, "date_debut", java.sql.Date.valueOf(date), "jours", jours);
+    }
+
+    @Test
+    void unCongeAccordeMaisPasEncorePrisNEstPlusDisponible() {
+        solde("27.50", "10");
+        when(conges.congesReserves(42, 2026)).thenReturn(List.of(
+                accorde("DOC-1", debut.minusDays(20), 7), accorde("DOC-2", debut.plusDays(5), 4)));
+
+        Map<String, Object> droits = service.analyser(42, debut);
+
+        assertEquals(new BigDecimal("7.0"), droits.get("reserves"));
+        assertEquals(0, new BigDecimal("10.5").compareTo((BigDecimal) droits.get("solde")));
+    }
+
+    @Test
+    void unNouveauCongeNePrendPasLesJoursDUnCongeDejaAccorde() {
+        solde("27.50", "10");
+        when(conges.congesReserves(42, 2026)).thenReturn(List.of(accorde("DOC-2", debut, 12)));
+
+        assertEquals(Optional.of("DOC-2, à partir du 10/12/2026"),
+                service.congeAccordeMenace(42, debut.minusMonths(2), 6));
+        assertEquals(Optional.empty(), service.congeAccordeMenace(42, debut.minusMonths(2), 5));
+    }
+
+    @Test
+    void lePremierJourPossibleLaisseSesJoursAuCongeDejaAccorde() {
+        solde("27.50", "10");
+        when(conges.congesReserves(42, 2026)).thenReturn(List.of(accorde("DOC-2", debut, 12)));
+        when(conges.joursPossibles(42, 6)).thenReturn(List.of(
+                debut.minusMonths(1), LocalDate.of(2027, 4, 1)));
+
+        assertEquals(Optional.of(LocalDate.of(2027, 4, 1)), service.premierJourPossible(42, 6));
+        assertThrows(IllegalArgumentException.class, () -> service.premierJourPossible(42, 0));
+    }
 }
