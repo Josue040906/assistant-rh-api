@@ -37,6 +37,14 @@ public class AFaireService {
         this.documents = documents;
     }
 
+    /** Les pièces justificatives (facultatif : absent dans les tests unitaires). */
+    private PieceJustificativeService pieces;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPieces(PieceJustificativeService pieces) {
+        this.pieces = pieces;
+    }
+
     /** Les listes ouvertes depuis le point du jour ne montrent que les agents en activité, comme ses comptes. */
     private static final String EN_ACTIVITE = "{\"field\":\"situation\",\"operator\":\"EQ\",\"value\":\"EN_ACTIVITE\"}";
 
@@ -86,6 +94,10 @@ public class AFaireService {
         }
         ajouter(elements, "dossiers_incomplets", "Dossiers d'agents incomplets",
                 aFaireRepository.dossiersIncomplets(), "/agents?dossier=incomplet");
+        if (pieces != null) {
+            ajouter(elements, "pieces_manquantes", "Opérations dont une pièce justificative obligatoire manque",
+                    ((Number) pieces.incompletes(null).get("total")).intValue(), "/pieces-manquantes");
+        }
 
         // Ce qui arrive : chaque élément ouvre la liste des agents concernés.
         LocalDate aujourdhui = LocalDate.now();

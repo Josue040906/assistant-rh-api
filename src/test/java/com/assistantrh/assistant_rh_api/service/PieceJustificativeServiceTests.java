@@ -198,6 +198,6 @@ class PieceJustificativeServiceTests {
         assertEquals(1, incompletes.get("total"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> operations = (List<Map<String, Object>>) incompletes.get("operations");
-        assertEquals("Départ à la retraite", operations.get(0).get("nom"));
+        assertEquals("Départ à la retraite", operations.get(0).get("nom_operation"));
     }
 }

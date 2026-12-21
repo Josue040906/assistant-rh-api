@@ -251,7 +251,7 @@ public class PieceJustificativeService {
     public Map<String, Object> incompletes(Integer employeId) {
         List<Map<String, Object>> operations = repository.operationsIncompletes(employeId, 200).stream().map(ligne -> {
             Map<String, Object> operation = new LinkedHashMap<>(ligne);
-            operation.put("nom", OPERATIONS.get(String.valueOf(ligne.get("operation_code"))));
+            operation.put("nom_operation", OPERATIONS.get(String.valueOf(ligne.get("operation_code"))));
             return operation;
         }).toList();
         Map<String, Object> resultat = new LinkedHashMap<>();

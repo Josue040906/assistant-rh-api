@@ -37,6 +37,19 @@ class AFaireServiceTests {
     }
 
     @Test
+    void lesOperationsSansToutesLeursPiecesMenentALaListeDesPiecesManquantes() {
+        PieceJustificativeService pieces = mock(PieceJustificativeService.class);
+        when(pieces.incompletes(null)).thenReturn(java.util.Map.of("total", 3, "operations", List.of()));
+        service.setPieces(pieces);
+        when(utilisateurs.estChefActif(8)).thenReturn(false);
+
+        assertEquals(
+                List.of(new AFaireService.Element("pieces_manquantes",
+                        "Opérations dont une pièce justificative obligatoire manque", 3, "/pieces-manquantes")),
+                service.pour(8).elements());
+    }
+
+    @Test
     void lesComptesEnAttenteNeSontVusQueParUnChefEtLesZerosSontOmis() {
         when(utilisateurs.estChefActif(8)).thenReturn(false);
         when(aFaire.demandesApplicables()).thenReturn(1);
