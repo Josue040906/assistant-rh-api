@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public class ActiviteRepository {
@@ -73,6 +74,43 @@ public class ActiviteRepository {
                 limit == null ? Long.MAX_VALUE : limit.longValue(),
                 offset
         );
+    }
+
+    /**
+     * Tous les comptes, avec l'agent qui les porte, leur nombre d'activités et
+     * la date de la dernière : les plus récemment actifs d'abord.
+     */
+    public List<Map<String, Object>> utilisateursEtActivite() {
+        return jdbcTemplate.queryForList("""
+            SELECT
+                u.id AS utilisateur_id,
+                u.email,
+                u.role,
+                u.statut_compte,
+                e.id AS employe_id,
+                e.matricule,
+                e.nom,
+                e.prenom,
+                e.photo,
+                COUNT(a.id) AS nombre_activites,
+                MAX(a.date_heure) AS derniere_activite
+            FROM utilisateur u
+            LEFT JOIN employe e ON e.user_id = u.id
+            LEFT JOIN activite a ON a.acteur_id = u.id
+            GROUP BY u.id, u.email, u.role, u.statut_compte, e.id, e.matricule, e.nom, e.prenom, e.photo
+            ORDER BY MAX(a.date_heure) DESC NULLS LAST, e.nom, e.prenom, u.email
+            """);
+    }
+
+    /** Un compte avec son agent, ou une liste vide s'il n'existe pas. */
+    public List<Map<String, Object>> utilisateur(int utilisateurId) {
+        return jdbcTemplate.queryForList("""
+            SELECT u.id AS utilisateur_id, u.email, u.role, u.statut_compte,
+                   e.id AS employe_id, e.matricule, e.nom, e.prenom, e.photo
+            FROM utilisateur u
+            LEFT JOIN employe e ON e.user_id = u.id
+            WHERE u.id = ?
+            """, utilisateurId);
     }
 
     private RowMapper<Activite> activiteRowMapper() {

@@ -111,6 +111,35 @@ public class ActiviteService {
         return activiteRepository.findByActeurId(acteurId, limit, offset == null ? 0 : offset);
     }
 
+    /** Les comptes et leur activité (vue du chef du Service du Personnel). */
+    public List<Map<String, Object>> listerUtilisateurs() {
+        return activiteRepository.utilisateursEtActivite();
+    }
+
+    /**
+     * Le compte et les activités d'un utilisateur, de la plus récente à la plus
+     * ancienne. Le droit (chef actif) est vérifié par le contrôleur.
+     */
+    public Map<String, Object> activitesDe(int utilisateurId, Integer limit, Integer offset) {
+        if (utilisateurId <= 0) {
+            throw new IllegalArgumentException("L'identifiant de l'utilisateur doit être positif.");
+        }
+        if (limit != null && (limit < 1 || limit > 100)) {
+            throw new IllegalArgumentException("limit doit être compris entre 1 et 100.");
+        }
+        if (offset != null && offset < 0) {
+            throw new IllegalArgumentException("offset doit être positif ou nul.");
+        }
+        List<Map<String, Object>> compte = activiteRepository.utilisateur(utilisateurId);
+        if (compte.isEmpty()) {
+            throw new IllegalArgumentException("Cet utilisateur n'existe pas.");
+        }
+        Map<String, Object> resultat = new java.util.LinkedHashMap<>(compte.get(0));
+        resultat.put("activites", activiteRepository.findByActeurId(
+                utilisateurId, limit, offset == null ? 0 : offset));
+        return resultat;
+    }
+
     private Integer lireActeurAuthentifie() {
         if (!(RequestContextHolder.getRequestAttributes()
                 instanceof ServletRequestAttributes attributes)) {
