@@ -214,12 +214,7 @@ public class PieceJustificativeService {
                     ? "Une pièce est soit un fichier, soit au dossier papier, pas les deux."
                     : "Joignez le fichier de la pièce, ou indiquez qu'elle est au dossier papier.");
         }
-        if (documentId != null && !repository.employeDuDocument(documentId).map(employeId::equals).orElse(false)) {
-            throw new IllegalArgumentException("Cette demande ne concerne pas cet agent.");
-        }
-        if (decisionId != null && !repository.employeDeLaDecision(decisionId).map(employeId::equals).orElse(false)) {
-            throw new IllegalArgumentException("Cette décision ne concerne pas cet agent.");
-        }
+        verifierOrigine(employeId, documentId, decisionId);
         Integer operationId = repository.assurerOperation(employeId, code, dateEffet, documentId, decisionId, acteurId);
         Integer pieceScanneeId = null;
         if (avecFichier) {
@@ -227,6 +222,20 @@ public class PieceJustificativeService {
             pieceScanneeId = ((Number) id).intValue();
         }
         repository.indiquerPiece(operationId, pieceRequiseId, pieceScanneeId, papier, acteurId);
+        return dossier(employeId, code, dateEffet);
+    }
+
+    /**
+     * Note une opération qui vient d'être enregistrée, même sans pièce : ses
+     * pièces obligatoires manquantes la signalent alors comme incomplète.
+     */
+    @Transactional
+    public Map<String, Object> noterOperation(Integer acteurId, Integer employeId, String operation,
+                                              LocalDate dateEffet, Integer documentId, Long decisionId) {
+        String code = code(operation);
+        verifierAgentEtDate(employeId, dateEffet);
+        verifierOrigine(employeId, documentId, decisionId);
+        repository.assurerOperation(employeId, code, dateEffet, documentId, decisionId, acteurId);
         return dossier(employeId, code, dateEffet);
     }
 
@@ -249,6 +258,15 @@ public class PieceJustificativeService {
         resultat.put("total", employeId == null ? repository.nombreOperationsIncompletes() : operations.size());
         resultat.put("operations", operations);
         return resultat;
+    }
+
+    private void verifierOrigine(Integer employeId, Integer documentId, Long decisionId) {
+        if (documentId != null && !repository.employeDuDocument(documentId).map(employeId::equals).orElse(false)) {
+            throw new IllegalArgumentException("Cette demande ne concerne pas cet agent.");
+        }
+        if (decisionId != null && !repository.employeDeLaDecision(decisionId).map(employeId::equals).orElse(false)) {
+            throw new IllegalArgumentException("Cette décision ne concerne pas cet agent.");
+        }
     }
 
     private void verifierAgentEtDate(Integer employeId, LocalDate dateEffet) {

@@ -92,6 +92,29 @@ public class PieceJustificativeController {
         }
     }
 
+    /** Note une opération qui vient d'être enregistrée, avant ses pièces (ou sans aucune). */
+    @PostMapping("/operation")
+    public ResponseEntity<?> noterOperation(
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId,
+            @RequestBody Map<String, Object> corps
+    ) {
+        try {
+            Object date = corps.get("dateEffet");
+            return ResponseEntity.ok(service.noterOperation(acteurId, entier(corps.get("employeId")),
+                    String.valueOf(corps.get("operation")),
+                    date == null ? null : LocalDate.parse(String.valueOf(date)),
+                    entier(corps.get("documentId")),
+                    corps.get("decisionId") instanceof Number n ? n.longValue() : null));
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException refus) {
+            return ResponseEntity.badRequest().body(Map.of("message",
+                    refus instanceof IllegalArgumentException ? refus.getMessage() : "La date d'effet est invalide."));
+        }
+    }
+
+    private static Integer entier(Object valeur) {
+        return valeur instanceof Number nombre ? nombre.intValue() : null;
+    }
+
     /** Indique une pièce reçue : un fichier (file), ou au dossier papier (papier=true). */
     @PostMapping(value = "/dossier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> indiquer(

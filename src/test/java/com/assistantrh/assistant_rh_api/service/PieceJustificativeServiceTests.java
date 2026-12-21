@@ -170,6 +170,24 @@ class PieceJustificativeServiceTests {
     }
 
     @Test
+    void uneOperationSansPieceEstNoteePourEtreSignaleeIncomplete() {
+        when(repository.employeExiste(7)).thenReturn(true);
+        when(repository.employeDeLaDecision(12L)).thenReturn(Optional.of(7));
+        when(repository.operation(7, "RETRAITE", EFFET)).thenReturn(Optional.of(Map.of("id", 41)));
+        when(repository.piecesRequises("RETRAITE", false)).thenReturn(List.of(
+                requise(1, "RETRAITE", "Décision d'admission à la retraite signée", true, 1, true)));
+        when(repository.piecesRecues(41)).thenReturn(List.of());
+
+        Map<String, Object> dossier = service.noterOperation(3, 7, "retraite", EFFET, null, 12L);
+
+        verify(repository).assurerOperation(7, "RETRAITE", EFFET, null, 12L, 3);
+        assertEquals(1, dossier.get("obligatoiresManquantes"));
+        when(repository.employeDeLaDecision(13L)).thenReturn(Optional.of(8));
+        assertEquals("Cette décision ne concerne pas cet agent.", assertThrows(IllegalArgumentException.class,
+                () -> service.noterOperation(3, 7, "RETRAITE", EFFET, null, 13L)).getMessage());
+    }
+
+    @Test
     void lesOperationsIncompletesPortentLeNomDeLOperation() {
         when(repository.operationsIncompletes(null, 200)).thenReturn(List.of(
                 Map.of("id", 40, "operation_code", "RETRAITE", "pieces_manquantes", "Copie d'acte de naissance")));
