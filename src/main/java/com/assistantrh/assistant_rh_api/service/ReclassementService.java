@@ -79,6 +79,15 @@ public class ReclassementService {
         return formaterProposition(construireEtat(employeId));
     }
 
+    /**
+     * La même proposition, pour une demande de reclassement : la lettre peut être
+     * préparée pour l'agent, ses droits sont vérifiés par la création de la demande.
+     */
+    public Map<String, Object> analyser(Integer employeId) {
+        verifierEmployeId(employeId);
+        return formaterProposition(construireEtat(employeId));
+    }
+
     /** Ce qui empêche de décider un reclassement pour l'agent : vide s'il en faut un. */
     public java.util.Optional<String> empechement(Integer employeId) {
         verifierEmployeId(employeId);

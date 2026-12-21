@@ -41,6 +41,8 @@ public class DocumentRhService {
             java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Set<String> CHAMPS_TITULARISATION =
             Set.of("dateEffetSouhaitee", "motif");
+    private static final Set<String> CHAMPS_RECLASSEMENT =
+            Set.of("dateEffetSouhaitee", "motif");
     private static final Set<String> CHAMPS_RETRAITE =
             Set.of("dateDepartSouhaitee", "motif", "observation");
     private static final Set<String> CHAMPS_MUTATION = Set.of(
@@ -97,6 +99,16 @@ public class DocumentRhService {
         this.demandeMutationPdfTemplate = demandeMutationPdfTemplate;
         this.pdfDocumentStorage = pdfDocumentStorage;
         this.villeService = villeService;
+    }
+
+    private ReclassementService reclassementService;
+    private com.assistantrh.assistant_rh_api.pdf.DemandeReclassementPdfTemplate demandeReclassementPdfTemplate =
+            new com.assistantrh.assistant_rh_api.pdf.DemandeReclassementPdfTemplate();
+
+    /** Le reclassement proposé, pour la demande de reclassement (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReclassementService(ReclassementService reclassementService) {
+        this.reclassementService = reclassementService;
     }
 
     public List<TypeDocument> getTypesDocumentsActifs() {
@@ -196,6 +208,7 @@ public class DocumentRhService {
             case "RETRAITE" -> demandeRetraitePdfTemplate.creer(document, agent);
             case "MUTATION" -> demandeMutationPdfTemplate.creer(document, agent);
             case "TITULARISATION" -> demandeTitularisationPdfTemplate.creer(document, agent);
+            case "RECLASSEMENT" -> demandeReclassementPdfTemplate.creer(document, agent);
             default -> throw new IllegalArgumentException(
                     "Le modèle PDF de ce type de document n'est pas encore disponible."
             );
@@ -547,6 +560,8 @@ public class DocumentRhService {
             validerDonneesRetraite(donnees);
         } else if ("TITULARISATION".equals(typeDocument.code())) {
             validerDonneesTitularisation(employeId, donnees, resultat);
+        } else if ("RECLASSEMENT".equals(typeDocument.code())) {
+            validerDonneesReclassement(employeId, donnees, resultat);
         } else if ("MUTATION".equals(typeDocument.code())) {
             validerDonneesMutation(employeId, donnees, resultat);
         }
@@ -600,6 +615,69 @@ public class DocumentRhService {
         if (motif != null) {
             resultat.put("motif", motif);
         }
+    }
+
+    /**
+     * Reclassement : la situation actuelle et celle que donne le diplôme le plus
+     * élevé (catégorie, corps, grade de même indice) — elle n'est pas au choix.
+     */
+    @SuppressWarnings("unchecked")
+    private void validerDonneesReclassement(
+            Integer employeId,
+            Map<String, Object> donnees,
+            Map<String, Object> resultat
+    ) {
+        for (String champ : donnees.keySet()) {
+            if (!CHAMPS_RECLASSEMENT.contains(champ)) {
+                throw new IllegalArgumentException(
+                        "Le champ '" + champ + "' n'est pas prévu pour une demande de reclassement.");
+            }
+        }
+        LocalDate dateEffet = lireDateAVenir(donnees, "dateEffetSouhaitee", "La date d'effet du reclassement");
+        validerTexteOptionnel(donnees, "motif", 2000);
+        if (reclassementService == null) {
+            throw new IllegalStateException("Le reclassement n'est pas disponible.");
+        }
+        Map<String, Object> analyse;
+        try {
+            analyse = reclassementService.analyser(employeId);
+        } catch (com.assistantrh.assistant_rh_api.exception.ReclassementException exception) {
+            throw new IllegalArgumentException(exception.getMessage(), exception);
+        }
+        if (!Boolean.TRUE.equals(analyse.get("eligible"))) {
+            throw new IllegalArgumentException(
+                    "Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes.");
+        }
+
+        Object motif = donnees.get("motif");
+        resultat.clear();
+        resultat.put("diplome", situationReclassement((Map<String, Object>) analyse.get("diplomeRetenu"),
+                List.of("intitule", "niveau", "dateObtention")));
+        resultat.put("situationActuelle", situationReclassement((Map<String, Object>) analyse.get("situationActuelle"),
+                List.of("categorieId", "categorieCode", "corpsLibelle", "echelonId", "gradeCode", "gradeLibelle", "indice")));
+        resultat.put("situationDemandee", situationReclassement((Map<String, Object>) analyse.get("situationProposee"),
+                List.of("categorieId", "categorieCode", "corpsLibelle", "echelonId", "gradeCode", "gradeLibelle", "indice")));
+        resultat.put("dateEffetSouhaitee", dateEffet.toString());
+        if (motif != null) {
+            resultat.put("motif", motif);
+        }
+    }
+
+    /** Les seuls champs utiles à la lettre et au contrôle, une date écrite AAAA-MM-JJ. */
+    private static Map<String, Object> situationReclassement(Map<String, Object> source, List<String> champs) {
+        Map<String, Object> situation = new LinkedHashMap<>();
+        for (String champ : champs) {
+            Object valeur = source == null ? null : source.get(champ);
+            if (valeur instanceof java.sql.Date jour) {
+                valeur = jour.toLocalDate().toString();
+            } else if (valeur instanceof LocalDate jour) {
+                valeur = jour.toString();
+            }
+            if (valeur != null) {
+                situation.put(champ, valeur);
+            }
+        }
+        return situation;
     }
 
     private void validerDonneesMutation(
@@ -800,7 +878,7 @@ public class DocumentRhService {
     private LocalDate dateEffetDeLaDemande(String code, Integer employeId, Map<String, Object> donnees) {
         LocalDate aujourdhui = LocalDate.now();
         return switch (code) {
-            case "AVANCEMENT", "MUTATION", "TITULARISATION" -> LocalDate.parse(String.valueOf(donnees.get("dateEffetSouhaitee")));
+            case "AVANCEMENT", "MUTATION", "TITULARISATION", "RECLASSEMENT" -> LocalDate.parse(String.valueOf(donnees.get("dateEffetSouhaitee")));
             case "CONGE" -> {
                 LocalDate debut = LocalDate.parse(String.valueOf(donnees.get("dateDebut")));
                 yield debut.isBefore(aujourdhui) ? aujourdhui : debut;

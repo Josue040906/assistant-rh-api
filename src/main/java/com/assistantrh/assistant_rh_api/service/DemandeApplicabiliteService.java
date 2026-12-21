@@ -63,6 +63,14 @@ public class DemandeApplicabiliteService {
         this.decisionsProgrammees = decisionsProgrammees;
     }
 
+    private ReclassementService reclassementService;
+
+    /** Le reclassement proposé, pour vérifier une demande de reclassement (facultatif dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReclassementService(ReclassementService reclassementService) {
+        this.reclassementService = reclassementService;
+    }
+
     /** La même vérification pour une demande enregistrée (ligne de trouverPourCycle). */
     public Optional<String> empechement(Map<String, Object> document) {
         Object id = document.get("id");
@@ -105,7 +113,7 @@ public class DemandeApplicabiliteService {
             return double_;
         }
         if (decisionsProgrammees != null
-                && java.util.Set.of("AVANCEMENT", "TITULARISATION", "MUTATION", "RETRAITE").contains(typeCode)) {
+                && java.util.Set.of("AVANCEMENT", "TITULARISATION", "RECLASSEMENT", "MUTATION", "RETRAITE").contains(typeCode)) {
             Optional<Map<String, Object>> programmee = decisionsProgrammees.programmee(employeId, typeCode);
             if (programmee.isPresent()) {
                 Object jour = programmee.get().get("date_effet");
@@ -117,6 +125,7 @@ public class DemandeApplicabiliteService {
         return switch (typeCode) {
             case "AVANCEMENT" -> empechementSurLaSituation(employeId, donnees, dateEffet, "de l'échelon actuel");
             case "TITULARISATION" -> empechementTitularisation(employeId, donnees, dateEffet);
+            case "RECLASSEMENT" -> empechementReclassement(employeId, donnees, dateEffet);
             case "MUTATION" -> empechementMutation(employeId, donnees, dateEffet);
             case "RETRAITE" -> empechementRetraite(employeId, dateEffet);
             case "CONGE" -> empechementConge(employeId, donnees, documentId);
@@ -130,7 +139,7 @@ public class DemandeApplicabiliteService {
      */
     private Optional<String> demandeEnDouble(String typeCode, Integer employeId, Map<String, Object> donnees,
                                              Long documentId) {
-        if (!java.util.Set.of("AVANCEMENT", "TITULARISATION", "MUTATION", "RETRAITE", "CONGE").contains(typeCode)) {
+        if (!java.util.Set.of("AVANCEMENT", "TITULARISATION", "RECLASSEMENT", "MUTATION", "RETRAITE", "CONGE").contains(typeCode)) {
             return Optional.empty();
         }
         LocalDate debut = date(donnees.get("dateDebut"));
@@ -231,6 +240,48 @@ public class DemandeApplicabiliteService {
         return Boolean.TRUE.equals(analyse.get("possible"))
                 ? Optional.empty()
                 : Optional.of(String.valueOf(analyse.get("raison")));
+    }
+
+    /**
+     * Reclassement : la situation de départ (échelon et catégorie) n'a pas changé,
+     * un reclassement est toujours nécessaire, et il mène à la catégorie demandée
+     * (un diplôme ajouté depuis en donnerait une autre : nouvelle demande).
+     */
+    private Optional<String> empechementReclassement(Integer employeId, Map<String, Object> donnees,
+                                                     LocalDate dateEffet) {
+        // Un agent sans période de carrière se reclasse aussi : seule sa catégorie compte alors.
+        if (carte(donnees.get("situationActuelle")).get("echelonId") != null) {
+            Optional<String> situation = empechementSurLaSituation(employeId, donnees, dateEffet,
+                    "de la situation actuelle");
+            if (situation.isPresent()) {
+                return situation;
+            }
+        }
+        if (reclassementService == null) {
+            return Optional.empty();
+        }
+        Map<String, Object> analyse;
+        try {
+            analyse = reclassementService.analyser(employeId);
+        } catch (com.assistantrh.assistant_rh_api.exception.ReclassementException impossible) {
+            return Optional.of(impossible.getMessage());
+        }
+        if (!Boolean.TRUE.equals(analyse.get("eligible"))) {
+            return Optional.of("Aucun reclassement n'est plus nécessaire : la situation de l'agent correspond déjà à ses diplômes.");
+        }
+        Integer categorieDepart = entier(carte(donnees.get("situationActuelle")).get("categorieId"));
+        Integer categorieActuelle = entier(carte(analyse.get("situationActuelle")).get("categorieId"));
+        if (categorieDepart != null && !categorieDepart.equals(categorieActuelle)) {
+            return Optional.of("La catégorie de l'agent a changé depuis la demande : elle ne peut plus être appliquée.");
+        }
+        Integer categorieDemandee = entier(carte(donnees.get("situationDemandee")).get("categorieId"));
+        Integer categorieProposee = entier(carte(analyse.get("situationProposee")).get("categorieId"));
+        if (categorieDemandee != null && !categorieDemandee.equals(categorieProposee)) {
+            Object code = carte(analyse.get("situationProposee")).get("categorieCode");
+            return Optional.of("Les diplômes de l'agent mènent désormais à une autre catégorie"
+                    + (code == null ? "" : " (" + code + ")") + " : annulez cette demande et préparez-en une nouvelle.");
+        }
+        return Optional.empty();
     }
 
     private Optional<String> empechementRetraite(Integer employeId, LocalDate dateEffet) {

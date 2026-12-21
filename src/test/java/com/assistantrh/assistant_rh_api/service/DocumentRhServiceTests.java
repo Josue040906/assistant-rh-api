@@ -619,6 +619,48 @@ class DocumentRhServiceTests {
     }
 
     @Test
+    void memoriseLeDiplomeEtLesSituationsDUneDemandeDeReclassement() {
+        preparerCreationType("RECLASSEMENT");
+        ReclassementService reclassement = mock(ReclassementService.class);
+        service.setReclassementService(reclassement);
+        java.util.Map<String, Object> diplome = new java.util.HashMap<>(Map.of("intitule", "Master", "niveau", "Bac+5",
+                "employeDiplomeId", 8, "dateObtention", java.sql.Date.valueOf(LocalDate.of(2024, 7, 15))));
+        when(reclassement.analyser(42)).thenReturn(Map.of(
+                "eligible", true,
+                "diplomeRetenu", diplome,
+                "situationActuelle", Map.of("categorieId", 3, "categorieCode", "III", "echelonId", 4,
+                        "gradeCode", "2C1E", "indice", 540, "historiqueId", 77),
+                "situationProposee", Map.of("categorieId", 5, "categorieCode", "V", "echelonId", 12,
+                        "gradeCode", "A2C1E", "indice", 560)));
+        String effet = LocalDate.now().plusDays(10).toString();
+
+        Document document = service.creerDocumentMetier(3, 42, "Chef du Service du Personnel",
+                Map.of("dateEffetSouhaitee", effet, "motif", "Master obtenu"));
+
+        assertEquals(Map.of("intitule", "Master", "niveau", "Bac+5", "dateObtention", "2024-07-15"),
+                document.donnees().get("diplome"));
+        assertEquals(Map.of("categorieId", 3, "categorieCode", "III", "echelonId", 4, "gradeCode", "2C1E", "indice", 540),
+                document.donnees().get("situationActuelle"));
+        assertEquals(5, ((Map<?, ?>) document.donnees().get("situationDemandee")).get("categorieId"));
+        assertEquals(LocalDate.parse(effet), document.dateEffet());
+        verify(documentRhRepository).insertDocument(any(Document.class));
+    }
+
+    @Test
+    void refuseUneDemandeDeReclassementInutile() {
+        preparerCreationType("RECLASSEMENT");
+        ReclassementService reclassement = mock(ReclassementService.class);
+        service.setReclassementService(reclassement);
+        when(reclassement.analyser(42)).thenReturn(Map.of("eligible", false));
+
+        assertEquals("Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes.",
+                assertThrows(IllegalArgumentException.class, () -> service.creerDocumentMetier(3, 42,
+                        "Chef du Service du Personnel",
+                        Map.of("dateEffetSouhaitee", LocalDate.now().toString()))).getMessage());
+        verify(documentRhRepository, never()).insertDocument(any(Document.class));
+    }
+
+    @Test
     void memoriseLesSituationsCalculeesPourUneDemandeAvancementEligible() {
         preparerCreationType("AVANCEMENT");
         preparerProgression(true, true);

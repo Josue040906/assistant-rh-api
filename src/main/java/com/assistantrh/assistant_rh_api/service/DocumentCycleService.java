@@ -35,6 +35,14 @@ public class DocumentCycleService {
     }
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    private ReclassementService reclassementService;
+
+    /** Le reclassement, pour appliquer une demande de reclassement (facultatif dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReclassementService(ReclassementService reclassementService) {
+        this.reclassementService = reclassementService;
+    }
+
     private final DocumentRhRepository documentRhRepository;
     private final NotificationRepository notificationRepository;
     private final UtilisateurRepository utilisateurRepository;
@@ -210,6 +218,12 @@ public class DocumentCycleService {
         switch (String.valueOf(document.get("type_code"))) {
             case "AVANCEMENT" -> avancementService.confirmer(employeId, acteurId, effet, reference);
             case "TITULARISATION" -> titularisationService.titulariser(employeId, acteurId, effet, reference);
+            case "RECLASSEMENT" -> {
+                if (reclassementService == null) {
+                    throw new IllegalStateException("Le reclassement n'est pas disponible.");
+                }
+                reclassementService.confirmer(employeId, acteurId, effet, reference);
+            }
             case "MUTATION" -> {
                 DemandeApplicabiliteService.CibleMutation cible = applicabilite.cibleMutation(employeId, donnees);
                 affectationService.modifierAffectation(employeId, acteurId, cible.posteId(), cible.serviceId(),

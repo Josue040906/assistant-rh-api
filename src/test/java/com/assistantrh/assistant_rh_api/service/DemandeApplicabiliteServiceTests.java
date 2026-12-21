@@ -168,4 +168,54 @@ class DemandeApplicabiliteServiceTests {
         assertEquals(Optional.of("L'agent est déjà fonctionnaire."), service.empechement("TITULARISATION", 42,
                 Map.of("situationActuelle", Map.of("echelonId", 4)), demain, 9L));
     }
+
+    private final ReclassementService reclassement = mock(ReclassementService.class);
+
+    private Map<String, Object> demandeReclassement() {
+        return Map.of("situationActuelle", Map.of("echelonId", 4, "categorieId", 3),
+                "situationDemandee", Map.of("categorieId", 5));
+    }
+
+    private void proposition(boolean eligible, int categorieActuelle, int categorieProposee) {
+        service.setReclassementService(reclassement);
+        when(reclassement.analyser(42)).thenReturn(Map.of("eligible", eligible,
+                "situationActuelle", Map.of("categorieId", categorieActuelle),
+                "situationProposee", Map.of("categorieId", categorieProposee, "categorieCode", "VI")));
+    }
+
+    @Test
+    void unReclassementToujoursNecessaireResteApplicable() {
+        situation(4, LocalDate.now().minusYears(1));
+        proposition(true, 3, 5);
+
+        assertEquals(Optional.empty(), service.empechement("RECLASSEMENT", 42, demandeReclassement(), demain, 9L));
+    }
+
+    @Test
+    void unReclassementDevenuInutileEstSignale() {
+        situation(4, LocalDate.now().minusYears(1));
+        proposition(false, 5, 5);
+
+        assertEquals(Optional.of("Aucun reclassement n'est plus nécessaire : la situation de l'agent correspond déjà à ses diplômes."),
+                service.empechement("RECLASSEMENT", 42, demandeReclassement(), demain, 9L));
+    }
+
+    @Test
+    void unNouveauDiplomeQuiMeneAUneAutreCategorieRendLaDemandeCaduque() {
+        situation(4, LocalDate.now().minusYears(1));
+        proposition(true, 3, 6);
+
+        assertEquals(Optional.of("Les diplômes de l'agent mènent désormais à une autre catégorie (VI) :"
+                        + " annulez cette demande et préparez-en une nouvelle."),
+                service.empechement("RECLASSEMENT", 42, demandeReclassement(), demain, 9L));
+    }
+
+    @Test
+    void unAvancementSurvenuDepuisLaDemandeDeReclassementLaRendCaduque() {
+        situation(5, LocalDate.now());
+        proposition(true, 3, 5);
+
+        assertEquals(true, service.empechement("RECLASSEMENT", 42, demandeReclassement(), demain, 9L)
+                .orElseThrow().startsWith("La situation de carrière de l'agent a changé depuis la demande"));
+    }
 }
