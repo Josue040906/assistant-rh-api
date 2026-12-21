@@ -179,4 +179,56 @@ class DecisionProgrammeeServiceTests {
 
         verify(cycle).appliquerDocument(12L, 5);
     }
+
+    private Map<String, Object> echeance(long id, String type, int employeId, Map<String, Object> donnees) {
+        return Map.of("id", id, "type_code", type, "employe_id", employeId, "cree_par", 5,
+                "date_effet", Date.valueOf(aujourdhui), "reference_acte", "Décision signée par X", "donnees", donnees);
+    }
+
+    @Test
+    void leTitulairePartAvantQueSonSuccesseurArrive() {
+        Map<String, Object> poste = Map.of("posteId", 3, "serviceId", 2);
+        when(repository.aEcheance(aujourdhui)).thenReturn(List.of(
+                echeance(1L, "MUTATION", 43, poste), echeance(2L, "RETRAITE", 42, Map.of())));
+        when(repository.demandesAEcheance(aujourdhui)).thenReturn(List.of());
+        when(repository.cloturer(org.mockito.ArgumentMatchers.anyLong(), eq("APPLIQUEE"), isNull(), isNull())).thenReturn(true);
+
+        assertEquals(2, service.appliquerEcheances(aujourdhui));
+
+        org.mockito.InOrder ordre = org.mockito.Mockito.inOrder(retraiteService, affectations);
+        ordre.verify(retraiteService).prendreRetraite(42, 5, aujourdhui, "Décision signée par X");
+        ordre.verify(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+    }
+
+    @Test
+    void uneMutationQuiAttendLaPlaceDUneAutreEstRetenteeLeMemeJour() {
+        // 43 va sur le poste 3, que 44 libère en partant sur le poste 4 : 43 échoue d'abord, puis passe.
+        when(repository.aEcheance(aujourdhui)).thenReturn(List.of(
+                echeance(1L, "MUTATION", 43, Map.of("posteId", 3, "serviceId", 2)),
+                echeance(2L, "MUTATION", 44, Map.of("posteId", 4, "serviceId", 2))));
+        when(repository.demandesAEcheance(aujourdhui)).thenReturn(List.of());
+        when(repository.cloturer(org.mockito.ArgumentMatchers.anyLong(), eq("APPLIQUEE"), isNull(), isNull())).thenReturn(true);
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » est complet (1/1)."))
+                .doNothing()
+                .when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+
+        assertEquals(2, service.appliquerEcheances(aujourdhui));
+
+        verify(repository, never()).cloturer(eq(1L), eq("ECHEC"), any(), any());
+        verify(repository).notifierResultat(1L, true, null);
+    }
+
+    @Test
+    void uneMutationToujoursImpossibleEstMiseEnEchecUneSeuleFois() {
+        when(repository.aEcheance(aujourdhui)).thenReturn(List.of(
+                echeance(1L, "MUTATION", 43, Map.of("posteId", 3, "serviceId", 2))));
+        when(repository.demandesAEcheance(aujourdhui)).thenReturn(List.of());
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » est complet (1/1)."))
+                .when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+
+        assertEquals(0, service.appliquerEcheances(aujourdhui));
+
+        verify(repository).cloturer(1L, "ECHEC", "Le poste « Comptable » est complet (1/1).", null);
+        verify(repository).notifierResultat(1L, false, "Le poste « Comptable » est complet (1/1).");
+    }
 }

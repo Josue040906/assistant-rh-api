@@ -15,6 +15,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -276,38 +277,106 @@ public class DecisionProgrammeeService {
 
     /** Applique les décisions programmées et les demandes acceptées dont le jour d'effet est arrivé. */
     public int appliquerEcheances(LocalDate jour) {
+        // Décisions programmées et demandes acceptées, dans un seul ordre : les départs
+        // (retraite, autre départ) libèrent leur poste d'abord, les mutations passent en
+        // dernier, chacune par date d'effet, les décisions avant les demandes.
+        List<Echeance> echeances = new ArrayList<>();
+        repository.aEcheance(jour).forEach(decision -> echeances.add(new Echeance(true, decision)));
+        repository.demandesAEcheance(jour).forEach(demande -> echeances.add(new Echeance(false, demande)));
+        echeances.sort(java.util.Comparator.comparingInt(Echeance::rang)
+                .thenComparing(Echeance::jour, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                .thenComparing(echeance -> echeance.decision() ? 0 : 1)
+                .thenComparingLong(Echeance::id));
+
         int appliquees = 0;
-        for (Map<String, Object> decision : repository.aEcheance(jour)) {
-            long id = ((Number) decision.get("id")).longValue();
-            try {
+        List<Echeance> mutations = new ArrayList<>();
+        for (Echeance echeance : echeances) {
+            if (echeance.rang() == RANG_MUTATION) {
+                mutations.add(echeance);
+                continue;
+            }
+            String erreur = tenter(echeance);
+            if (erreur == null) {
+                appliquees++;
+            } else {
+                signalerEchec(echeance, erreur);
+            }
+        }
+        // Une mutation peut attendre la place qu'une autre libère le même jour (une chaîne
+        // de relèves) : on recommence tant qu'une mutation de plus réussit.
+        Map<Echeance, String> enAttente = new LinkedHashMap<>();
+        mutations.forEach(mutation -> enAttente.put(mutation, null));
+        boolean progres = true;
+        while (progres && !enAttente.isEmpty()) {
+            progres = false;
+            for (Echeance mutation : new ArrayList<>(enAttente.keySet())) {
+                String erreur = tenter(mutation);
+                if (erreur == null) {
+                    enAttente.remove(mutation);
+                    appliquees++;
+                    progres = true;
+                } else {
+                    enAttente.put(mutation, erreur);
+                }
+            }
+        }
+        enAttente.forEach(this::signalerEchec);
+        return appliquees;
+    }
+
+    private static final int RANG_MUTATION = 2;
+
+    /** Une décision programmée ou une demande acceptée arrivée à son jour d'effet. */
+    private record Echeance(boolean decision, Map<String, Object> ligne) {
+        long id() {
+            return ((Number) ligne.get("id")).longValue();
+        }
+
+        int rang() {
+            return switch (String.valueOf(ligne.get("type_code"))) {
+                case "RETRAITE", "DEPART" -> 0;
+                case "MUTATION" -> RANG_MUTATION;
+                default -> 1;
+            };
+        }
+
+        LocalDate jour() {
+            Object valeur = ligne.get("date_effet");
+            return valeur instanceof java.sql.Date sql ? sql.toLocalDate() : valeur instanceof LocalDate date ? date : null;
+        }
+    }
+
+    /** Applique l'échéance ; null si c'est fait, sinon la raison (rien n'a changé). */
+    private String tenter(Echeance echeance) {
+        try {
+            if (echeance.decision()) {
                 transaction.executeWithoutResult(statut -> {
-                    appliquer(decision);
-                    if (!repository.cloturer(id, "APPLIQUEE", null, null)) {
+                    appliquer(echeance.ligne());
+                    if (!repository.cloturer(echeance.id(), "APPLIQUEE", null, null)) {
                         throw new IllegalStateException("La décision a changé pendant son application.");
                     }
                 });
-                repository.notifierResultat(id, true, null);
-                appliquees++;
-            } catch (RuntimeException erreur) {
-                String raison = raison(erreur);
-                repository.cloturer(id, "ECHEC", raison, null);
-                repository.notifierResultat(id, false, raison);
-            }
-        }
-        for (Map<String, Object> demande : repository.demandesAEcheance(jour)) {
-            long id = ((Number) demande.get("id")).longValue();
-            Object saisiePar = demande.get("decision_saisie_par");
-            try {
+                repository.notifierResultat(echeance.id(), true, null);
+            } else {
+                Object saisiePar = echeance.ligne().get("decision_saisie_par");
                 if (!(saisiePar instanceof Number acteur)) {
                     throw new IllegalArgumentException("La personne qui a saisi la réponse n'est pas connue.");
                 }
-                documentCycleService.appliquerDocument(id, acteur.intValue());
-                appliquees++;
-            } catch (RuntimeException erreur) {
-                repository.notifierDemandeNonAppliquee(id, raison(erreur));
+                documentCycleService.appliquerDocument(echeance.id(), acteur.intValue());
             }
+            return null;
+        } catch (RuntimeException erreur) {
+            return raison(erreur);
         }
-        return appliquees;
+    }
+
+    private void signalerEchec(Echeance echeance, String raison) {
+        if (echeance.decision()) {
+            repository.cloturer(echeance.id(), "ECHEC", raison, null);
+            repository.notifierResultat(echeance.id(), false, raison);
+        } else {
+            repository.notifierDemandeNonAppliquee(echeance.id(), raison);
+        }
     }
 
     /** Produit l'effet, au nom de qui a programmé la décision. */
