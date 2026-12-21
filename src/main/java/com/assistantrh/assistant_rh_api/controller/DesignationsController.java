@@ -3,10 +3,13 @@ package com.assistantrh.assistant_rh_api.controller;
 import com.assistantrh.assistant_rh_api.service.Designations;
 import com.assistantrh.assistant_rh_api.service.DocumentRhService;
 import com.assistantrh.assistant_rh_api.service.ExigencePosteService;
+import com.assistantrh.assistant_rh_api.security.ApiAuthenticationInterceptor;
 import com.assistantrh.assistant_rh_api.service.PosteService;
+import com.assistantrh.assistant_rh_api.service.ReclassementService;
 import com.assistantrh.assistant_rh_api.service.SimulationCarriereService;
 import com.assistantrh.assistant_rh_api.service.TitularisationService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,9 +33,12 @@ public class DesignationsController {
     private final SimulationCarriereService simulation;
     private final TitularisationService titularisation;
     private final DocumentRhService documents;
+    private final ReclassementService reclassement;
 
     public DesignationsController(Designations designations, ExigencePosteService exigences, PosteService postes,
-            SimulationCarriereService simulation, TitularisationService titularisation, DocumentRhService documents) {
+            SimulationCarriereService simulation, TitularisationService titularisation, DocumentRhService documents,
+            ReclassementService reclassement) {
+        this.reclassement = reclassement;
         this.designations = designations;
         this.exigences = exigences;
         this.postes = postes;
@@ -82,6 +88,14 @@ public class DesignationsController {
     public Map<String, Object> titularisation(@RequestParam(required = false) Integer agentId,
             @RequestParam(required = false) String agent) {
         return titularisation.analyser(designations.agent(agentId, agent));
+    }
+
+    /** Le reclassement proposé pour un agent, selon son diplôme le plus élevé (Service du Personnel). */
+    @GetMapping("/api/carrieres/reclassement")
+    public Map<String, Object> reclassement(@RequestParam(required = false) Integer agentId,
+            @RequestParam(required = false) String agent,
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId) {
+        return reclassement.proposer(designations.agent(agentId, agent), acteurId);
     }
 
     /** Les documents RH, au besoin ceux d'un agent désigné par son nom ou son matricule. */
