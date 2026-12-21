@@ -311,6 +311,22 @@ public class AffectationService {
         return Optional.empty();
     }
 
+    /** Le poste actuel de l'agent, ou null. */
+    public Integer posteActuel(Integer employeId) {
+        Map<String, Object> actuelle = affectationRepository.findActiveByEmployeId(employeId);
+        return actuelle == null ? null : toInteger(actuelle.get("poste_id"));
+    }
+
+    /**
+     * Un échange de postes : les mutations croisées s'appliquent ensemble, dans la
+     * transaction de l'appelant. Pendant l'action, la place d'un agent qui part dans
+     * l'échange compte comme libre ; après, aucun poste visé ne doit être en surnombre.
+     */
+    public void appliquerEchange(java.util.Set<Integer> agents, java.util.Set<Integer> postesVises, Runnable action) {
+        affectationRepository.pendantUnEchange(agents, action);
+        postesVises.forEach(affectationRepository::verifierSansSurnombre);
+    }
+
     public Map<String, Object> getAffectationActuelle(
             Integer employeId,
             Integer acteurId

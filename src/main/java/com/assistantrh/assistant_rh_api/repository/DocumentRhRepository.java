@@ -69,6 +69,12 @@ public class DocumentRhRepository {
         );
     }
 
+    /** L'identifiant du type de document de ce code, s'il existe. */
+    public Optional<Integer> idTypeDocument(String code) {
+        return jdbcTemplate.queryForList("SELECT id FROM type_document WHERE code = ?", Integer.class, code)
+                .stream().findFirst();
+    }
+
     public Optional<TypeDocument> findTypeDocumentById(Integer id) {
         String sql = """
             SELECT

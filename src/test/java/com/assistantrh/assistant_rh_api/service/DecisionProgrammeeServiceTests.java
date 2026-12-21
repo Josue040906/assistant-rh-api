@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -230,5 +231,90 @@ class DecisionProgrammeeServiceTests {
 
         verify(repository).cloturer(1L, "ECHEC", "Le poste « Comptable » est complet (1/1).", null);
         verify(repository).notifierResultat(1L, false, "Le poste « Comptable » est complet (1/1).");
+    }
+
+    /** L'échange se joue « pour de vrai » : la place n'est libre qu'à l'intérieur de l'échange. */
+    private AtomicBoolean echangeOuvert() {
+        AtomicBoolean ouvert = new AtomicBoolean(false);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            ouvert.set(true);
+            try {
+                ((Runnable) invocation.getArgument(2)).run();
+            } finally {
+                ouvert.set(false);
+            }
+            return null;
+        }).when(affectations).appliquerEchange(any(), any(), any());
+        return ouvert;
+    }
+
+    @Test
+    void deuxAgentsEchangentLeursPostesLeMemeJour() {
+        // 43 (poste 4) va sur le poste 3 ; 44 (poste 3) va sur le poste 4, par une demande acceptée.
+        when(repository.aEcheance(aujourdhui)).thenReturn(List.of(
+                echeance(1L, "MUTATION", 43, Map.of("posteId", 3, "serviceId", 2))));
+        when(repository.demandesAEcheance(aujourdhui)).thenReturn(List.of(Map.of(
+                "id", 12L, "decision_saisie_par", 5, "type_code", "MUTATION", "employe_id", 44, "poste_vise", 4,
+                "date_effet", Date.valueOf(aujourdhui))));
+        when(affectations.posteActuel(43)).thenReturn(4);
+        when(affectations.posteActuel(44)).thenReturn(3);
+        when(repository.cloturer(org.mockito.ArgumentMatchers.anyLong(), eq("APPLIQUEE"), isNull(), isNull())).thenReturn(true);
+        AtomicBoolean ouvert = echangeOuvert();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            if (!ouvert.get()) throw new IllegalArgumentException("Le poste « Comptable » est complet (1/1).");
+            return null;
+        }).when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+        org.mockito.Mockito.doAnswer(invocation -> {
+            if (!ouvert.get()) throw new IllegalArgumentException("Le poste « Caissier » est complet (1/1).");
+            return null;
+        }).when(cycle).appliquerDocument(12L, 5);
+
+        assertEquals(2, service.appliquerEcheances(aujourdhui));
+
+        verify(affectations).appliquerEchange(eq(java.util.Set.of(43, 44)), eq(java.util.Set.of(3, 4)), any());
+        verify(repository).notifierResultat(1L, true, null);
+        verify(repository, never()).cloturer(eq(1L), eq("ECHEC"), any(), any());
+        verify(repository, never()).notifierDemandeNonAppliquee(anyLong(), anyString());
+    }
+
+    @Test
+    void unEchangeImpossibleLaisseLesDeuxAgentsEnPlace() {
+        when(repository.aEcheance(aujourdhui)).thenReturn(List.of(
+                echeance(1L, "MUTATION", 43, Map.of("posteId", 3, "serviceId", 2)),
+                echeance(2L, "MUTATION", 44, Map.of("posteId", 4, "serviceId", 2))));
+        when(repository.demandesAEcheance(aujourdhui)).thenReturn(List.of());
+        when(affectations.posteActuel(43)).thenReturn(4);
+        when(affectations.posteActuel(44)).thenReturn(3);
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » est complet (1/1)."))
+                .when(affectations).modifierAffectation(anyInt(), anyInt(), anyInt(), anyInt(), any(), any(), any(), any());
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » compterait 2 titulaires pour 1 place."))
+                .when(affectations).appliquerEchange(any(), any(), any());
+
+        assertEquals(0, service.appliquerEcheances(aujourdhui));
+
+        String raison = "Échange de postes impossible : Le poste « Comptable » compterait 2 titulaires pour 1 place.";
+        verify(repository).cloturer(1L, "ECHEC", raison, null);
+        verify(repository).cloturer(2L, "ECHEC", raison, null);
+    }
+
+    @Test
+    void desMutationsQuiNeSeCroisentPasNeFormentPasDEchange() {
+        when(affectations.posteActuel(43)).thenReturn(4);
+        when(affectations.posteActuel(44)).thenReturn(5);
+        when(affectations.posteActuel(45)).thenReturn(3);
+        List<Map<String, Object>> lignes = List.of(
+                echeance(1L, "MUTATION", 43, Map.of("posteId", 3)),
+                echeance(2L, "MUTATION", 44, Map.of("posteId", 4)));
+
+        assertEquals(List.of(), service.boucle(lignes.stream().map(this::enEcheance).toList()));
+
+        // 45 quitte le poste 3 pour le 5 : la boucle 43 → 3, 45 → 5, 44 → 4 se referme.
+        List<Map<String, Object>> trois = List.of(lignes.get(0), lignes.get(1),
+                echeance(3L, "MUTATION", 45, Map.of("posteId", 5)));
+        assertEquals(3, service.boucle(trois.stream().map(this::enEcheance).toList()).size());
+    }
+
+    private DecisionProgrammeeService.Echeance enEcheance(Map<String, Object> ligne) {
+        return new DecisionProgrammeeService.Echeance(true, ligne);
     }
 }

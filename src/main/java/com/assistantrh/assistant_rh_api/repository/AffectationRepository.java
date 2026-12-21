@@ -192,7 +192,10 @@ public class AffectationRepository {
             """, employeId == null ? 0 : employeId, posteId);
     }
 
-    /** Les titulaires actuels du poste (sauf employeId) : pour chacun, son départ annoncé le plus proche, ou null. */
+    /**
+     * Les titulaires actuels du poste (sauf employeId) : pour chacun, son départ annoncé le plus proche, ou null.
+     * Pendant un échange de postes, ceux qui partent dans l'échange ne comptent pas : leur place est libre.
+     */
     public List<java.time.LocalDate> departsAnnonces(Integer posteId, Integer employeId) {
         return jdbcTemplate.query("""
             SELECT annonce.date_effet
@@ -201,10 +204,11 @@ public class AffectationRepository {
             """ + PosteRepository.DEPART_ANNONCE + """
             WHERE a.poste_id = ? AND a.date_fin IS NULL
               AND agent_en_activite(e.id) AND a.employe_id <> ?
+              AND NOT (a.employe_id = ANY (?))
             """, (rs, i) -> {
                 java.sql.Date jour = rs.getDate(1);
                 return jour == null ? null : jour.toLocalDate();
-            }, posteId, employeId == null ? 0 : employeId);
+            }, posteId, employeId == null ? 0 : employeId, partantsDeLEchange());
     }
 
     /**
@@ -264,14 +268,61 @@ public class AffectationRepository {
                         : " : libérez une place ou augmentez son nombre de places."));
     }
 
+    /**
+     * Les agents qui quittent leur poste dans l'échange en cours (mutations croisées
+     * appliquées ensemble) : leur place compte comme libre. Vide hors d'un échange.
+     */
+    private static final ThreadLocal<java.util.Set<Integer>> PARTANTS_DE_L_ECHANGE = new ThreadLocal<>();
+
+    /** Exécute l'action pendant un échange de postes entre ces agents. */
+    public void pendantUnEchange(java.util.Set<Integer> partants, Runnable action) {
+        PARTANTS_DE_L_ECHANGE.set(java.util.Set.copyOf(partants));
+        try {
+            action.run();
+        } finally {
+            PARTANTS_DE_L_ECHANGE.remove();
+        }
+    }
+
     /** Refuse une affectation sur un poste dont toutes les places sont prises. */
     public void verifierPlaceLibre(Integer posteId, Integer employeId) {
         Map<String, Object> occupation = occupationPoste(posteId, employeId);
         int places = ((Number) occupation.get("places")).intValue();
-        int occupes = ((Number) occupation.get("occupes")).intValue();
+        int occupes = ((Number) occupation.get("occupes")).intValue() - partantsDeLEchange(posteId, employeId);
         if (occupes >= places) {
             throw new IllegalArgumentException("Le poste « " + occupation.get("intitule") + " » est complet ("
                     + occupes + "/" + places + ") : libérez une place ou augmentez son nombre de places.");
+        }
+    }
+
+    private static Integer[] partantsDeLEchange() {
+        java.util.Set<Integer> partants = PARTANTS_DE_L_ECHANGE.get();
+        return partants == null ? new Integer[0] : partants.toArray(Integer[]::new);
+    }
+
+    /** Les titulaires actuels du poste (sauf employeId) qui le quittent dans l'échange en cours. */
+    private int partantsDeLEchange(Integer posteId, Integer employeId) {
+        java.util.Set<Integer> partants = PARTANTS_DE_L_ECHANGE.get();
+        if (partants == null || partants.isEmpty()) {
+            return 0;
+        }
+        Integer nombre = jdbcTemplate.queryForObject("""
+            SELECT COUNT(*)::int FROM affectation a
+            WHERE a.poste_id = ? AND a.date_fin IS NULL AND a.employe_id <> ?
+              AND a.employe_id = ANY (?)
+            """, Integer.class, posteId, employeId == null ? 0 : employeId,
+                partants.toArray(Integer[]::new));
+        return nombre == null ? 0 : nombre;
+    }
+
+    /** Après un échange : aucun poste ne doit compter plus de titulaires que de places. */
+    public void verifierSansSurnombre(Integer posteId) {
+        Map<String, Object> occupation = occupationPoste(posteId, null);
+        int places = ((Number) occupation.get("places")).intValue();
+        int occupes = ((Number) occupation.get("occupes")).intValue();
+        if (occupes > places) {
+            throw new IllegalArgumentException("Le poste « " + occupation.get("intitule") + " » compterait "
+                    + occupes + " titulaires pour " + places + " place" + (places > 1 ? "s" : "") + ".");
         }
     }
 }

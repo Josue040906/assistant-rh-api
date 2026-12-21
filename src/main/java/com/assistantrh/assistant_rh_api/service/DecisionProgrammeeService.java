@@ -319,15 +319,112 @@ public class DecisionProgrammeeService {
                     enAttente.put(mutation, erreur);
                 }
             }
+            if (progres) {
+                continue;
+            }
+            // Un échange de postes : des mutations bloquées dont chacune vise le poste que
+            // quitte la suivante (A vers le poste de B, B vers celui de A…) s'appliquent ensemble.
+            List<Echeance> boucle = boucle(enAttente.keySet());
+            if (!boucle.isEmpty()) {
+                String erreur = tenterEnsemble(boucle);
+                if (erreur == null) {
+                    boucle.forEach(enAttente::remove);
+                    appliquees += boucle.size();
+                    progres = true;
+                } else {
+                    boucle.forEach(mutation -> enAttente.put(mutation, "Échange de postes impossible : " + erreur));
+                }
+            }
         }
         enAttente.forEach(this::signalerEchec);
         return appliquees;
     }
 
+    /** Une mutation en attente : l'agent, le poste qu'il quitte et celui qu'il vise. */
+    private record Mouvement(Echeance echeance, Integer agent, Integer depart, Integer vise) {
+    }
+
+    /**
+     * La première boucle d'échange parmi les mutations en attente (chacune vise le poste
+     * que quitte la suivante, la dernière celui que quitte la première), ou une liste vide.
+     */
+    List<Echeance> boucle(java.util.Collection<Echeance> enAttente) {
+        List<Mouvement> mouvements = new ArrayList<>();
+        for (Echeance echeance : enAttente) {
+            Integer agent = entier(echeance.ligne().get("employe_id"));
+            Integer vise = echeance.decision()
+                    ? entier(donnees(echeance.ligne()).get("posteId"))
+                    : entier(echeance.ligne().get("poste_vise"));
+            Integer depart = agent == null ? null : affectationService.posteActuel(agent);
+            if (agent != null && vise != null && depart != null && !depart.equals(vise)) {
+                mouvements.add(new Mouvement(echeance, agent, depart, vise));
+            }
+        }
+        for (Mouvement premier : mouvements) {
+            List<Mouvement> chemin = new ArrayList<>(List.of(premier));
+            Mouvement courant = premier;
+            while (chemin.size() <= mouvements.size()) {
+                if (courant.vise().equals(premier.depart())) {
+                    return chemin.stream().map(Mouvement::echeance).toList();
+                }
+                Integer posteVise = courant.vise();
+                Mouvement suivant = mouvements.stream()
+                        .filter(m -> m.depart().equals(posteVise) && !chemin.contains(m)
+                                && chemin.stream().noneMatch(c -> c.agent().equals(m.agent())))
+                        .findFirst().orElse(null);
+                if (suivant == null) {
+                    break;
+                }
+                chemin.add(suivant);
+                courant = suivant;
+            }
+        }
+        return List.of();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> donnees(Map<String, Object> ligne) {
+        return ligne.get("donnees") instanceof Map<?, ?> carte ? (Map<String, Object>) carte : Map.of();
+    }
+
+    /** Applique toutes les mutations d'un échange, ou aucune ; null si c'est fait, sinon la raison. */
+    private String tenterEnsemble(List<Echeance> boucle) {
+        java.util.Set<Integer> agents = new java.util.HashSet<>();
+        java.util.Set<Integer> postes = new java.util.HashSet<>();
+        for (Echeance echeance : boucle) {
+            agents.add(entier(echeance.ligne().get("employe_id")));
+            postes.add(echeance.decision()
+                    ? entier(donnees(echeance.ligne()).get("posteId"))
+                    : entier(echeance.ligne().get("poste_vise")));
+        }
+        try {
+            transaction.executeWithoutResult(statut -> affectationService.appliquerEchange(agents, postes, () -> {
+                for (Echeance echeance : boucle) {
+                    if (echeance.decision()) {
+                        appliquer(echeance.ligne());
+                        if (!repository.cloturer(echeance.id(), "APPLIQUEE", null, null)) {
+                            throw new IllegalStateException("La décision a changé pendant son application.");
+                        }
+                    } else {
+                        Object saisiePar = echeance.ligne().get("decision_saisie_par");
+                        if (!(saisiePar instanceof Number acteur)) {
+                            throw new IllegalArgumentException("La personne qui a saisi la réponse n'est pas connue.");
+                        }
+                        documentCycleService.appliquerDocument(echeance.id(), acteur.intValue());
+                    }
+                }
+            }));
+        } catch (RuntimeException erreur) {
+            return raison(erreur);
+        }
+        boucle.stream().filter(Echeance::decision).forEach(echeance -> repository.notifierResultat(echeance.id(), true, null));
+        return null;
+    }
+
     private static final int RANG_MUTATION = 2;
 
     /** Une décision programmée ou une demande acceptée arrivée à son jour d'effet. */
-    private record Echeance(boolean decision, Map<String, Object> ligne) {
+    record Echeance(boolean decision, Map<String, Object> ligne) {
         long id() {
             return ((Number) ligne.get("id")).longValue();
         }

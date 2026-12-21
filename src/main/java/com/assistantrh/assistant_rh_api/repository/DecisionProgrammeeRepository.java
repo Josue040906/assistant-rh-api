@@ -111,7 +111,8 @@ public class DecisionProgrammeeRepository {
     /** Les demandes acceptées dont le jour d'effet est arrivé, avec qui a saisi leur réponse. */
     public List<Map<String, Object>> demandesAEcheance(LocalDate jour) {
         return jdbcTemplate.queryForList("""
-                SELECT d.id, d.decision_saisie_par, d.date_effet, t.code AS type_code
+                SELECT d.id, d.decision_saisie_par, d.date_effet, t.code AS type_code, d.employe_id,
+                       NULLIF(d.donnees -> 'situationDemandee' ->> 'posteId', '')::int AS poste_vise
                 FROM document d
                 JOIN type_document t ON t.id = d.type_document_id
                 WHERE d.statut = 'ACCEPTE' AND d.date_effet IS NOT NULL AND d.date_effet <= ?
