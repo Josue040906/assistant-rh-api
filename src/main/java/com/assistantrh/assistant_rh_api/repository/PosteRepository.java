@@ -387,6 +387,17 @@ public class PosteRepository {
                     WHERE ad.employe_id = e.id AND ad.poste_id = cible.id AND ad.date_fin IS NOT NULL) AS deja_occupe_depuis,
                    (SELECT p2.intitule FROM plan_releve pr JOIN poste p2 ON p2.id = pr.poste_id
                     WHERE pr.successeur_id = e.id AND pr.poste_id <> cible.id LIMIT 1) AS deja_choisi_pour,
+                   (SELECT CONCAT(p3.intitule, ' le ', TO_CHAR(m.date_effet, 'DD/MM/YYYY'))
+                    FROM (SELECT d.date_effet, (d.donnees -> 'situationDemandee' ->> 'posteId')::int AS poste_id
+                          FROM document d JOIN type_document t ON t.id = d.type_document_id
+                          WHERE t.code = 'MUTATION' AND d.statut IN ('CREE', 'ACCEPTE') AND d.employe_id = e.id
+                          UNION ALL
+                          SELECT dp.date_effet, (dp.donnees ->> 'posteId')::int
+                          FROM decision_programmee dp
+                          WHERE dp.type_code = 'MUTATION' AND dp.statut = 'PROGRAMMEE' AND dp.employe_id = e.id) m
+                    JOIN poste p3 ON p3.id = m.poste_id
+                    WHERE m.poste_id <> cible.id AND m.poste_id IS DISTINCT FROM a.poste_id
+                    ORDER BY m.date_effet LIMIT 1) AS mutation_en_cours,
                    (SELECT COUNT(*) FROM affectation ao JOIN employe eo ON eo.id = ao.employe_id
                     WHERE ao.poste_id = po.id AND ao.date_fin IS NULL AND agent_en_activite(eo.id)) AS occupants_poste_actuel,
                    ec.code AS grade_code, e.date_embauche,
@@ -415,10 +426,11 @@ public class PosteRepository {
     /** Les titulaires actuels du poste et le jour où chacun pourra partir. */
     public List<Map<String, Object>> titulairesDuPoste(Long posteId) {
         return jdbcTemplate.queryForList("""
-            SELECT e.id,
+            SELECT e.id, annonce.date_effet AS depart_annonce, annonce.nature AS depart_nature,
                    (SELECT (e.date_embauche + MAKE_INTERVAL(years => t.anciennete_service_min_annees))::date
                     FROM type_document t WHERE t.code = 'RETRAITE') AS retraite_possible
             FROM affectation a JOIN employe e ON e.id = a.employe_id
+            """ + DEPART_ANNONCE + """
             WHERE a.poste_id = ? AND a.date_fin IS NULL AND agent_en_activite(e.id)
             """, posteId);
     }

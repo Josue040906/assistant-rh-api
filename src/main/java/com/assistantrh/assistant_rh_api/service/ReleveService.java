@@ -86,6 +86,9 @@ public class ReleveService {
         List<Map<String, Object>> departs = new ArrayList<>();
         List<Map<String, Object>> postesARisque = new ArrayList<>();
         List<Map<String, Object>> postesLibres = new ArrayList<>();
+        // Un successeur choisi pour un poste complet qui n'a plus de départ dans l'horizon
+        // (départ annulé, ou repoussé) : le choix reste, il est montré pour qu'on décide.
+        List<Map<String, Object>> plansEnAttente = new ArrayList<>();
         Map<String, Map<String, Object>> services = new LinkedHashMap<>();
         Map<Object, Map<String, Object>> plans = new LinkedHashMap<>();
         planRepository.plans().forEach(plan -> plans.put(String.valueOf(plan.get("poste_id")), plan));
@@ -144,6 +147,25 @@ public class ReleveService {
                 parAnnee.merge(((LocalDate) occupant.get("depart_prevu")).getYear(), 1, Integer::sum);
             }
             if (partants.isEmpty()) {
+                Map<String, Object> plan = plans.get(String.valueOf(poste.get("id")));
+                if (plan != null && places <= occupants.size()) {
+                    Map<String, Object> attente = new LinkedHashMap<>();
+                    attente.put("poste_id", poste.get("id"));
+                    attente.put("poste", poste.get("intitule"));
+                    attente.put("service_id", poste.get("service_id"));
+                    attente.put("service", poste.get("service"));
+                    attente.put("direction", poste.get("direction"));
+                    // Un départ encore annoncé, mais au-delà de l'horizon ; null s'il n'y en a plus.
+                    attente.put("depart_prevu", occupants.stream()
+                            .map(occupant -> occupant.get("depart_prevu"))
+                            .filter(LocalDate.class::isInstance).map(LocalDate.class::cast)
+                            .min(Comparator.naturalOrder()).orElse(null));
+                    attente.put("titulaires", occupants.stream()
+                            .map(occupant -> (texte(occupant.get("prenom")) + " " + texte(occupant.get("nom"))).strip())
+                            .toList());
+                    attente.put("releve", plan);
+                    plansEnAttente.add(attente);
+                }
                 continue;
             }
             LocalDate premier = partants.stream().map(occupant -> (LocalDate) occupant.get("depart_prevu"))
@@ -213,6 +235,7 @@ public class ReleveService {
         resultat.put("departs", departs);
         resultat.put("postes", postesARisque);
         resultat.put("postes_libres", postesLibres);
+        resultat.put("plans_en_attente", plansEnAttente);
         resultat.put("services", parService);
         return resultat;
     }

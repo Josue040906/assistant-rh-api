@@ -126,4 +126,35 @@ class PosteReleveTests {
         assertEquals("Cet agent ne peut pas être choisi : il occupe déjà ce poste, ou il n'est plus en activité.",
                 assertThrows(IllegalArgumentException.class, () -> service.analyserCandidat(5L, 4)).getMessage());
     }
+
+    @Test
+    void unCandidatDejaEnRouteVersUnAutrePosteEstSignale() {
+        when(repository.findById(5L)).thenReturn(Map.of("id", 5, "nombre_places", 1));
+        when(repository.titulairesDuPoste(5L)).thenReturn(List.of());
+        Map<String, Object> partant = agent(30, "PARTANT", true, aujourdhui.plusYears(20), 6);
+        partant.put("mutation_en_cours", "Comptable le 01/03/2027");
+        when(repository.agentsPourPoste(5L, null)).thenReturn(List.of(partant));
+        sansProfils();
+
+        Map<String, Object> candidat = service.candidatsReleve(5L).get(0);
+
+        assertEquals(List.of("A déjà une mutation en cours vers Comptable le 01/03/2027"), candidat.get("attentions"));
+        assertEquals(false, candidat.containsKey("mutation_en_cours"));
+    }
+
+    @Test
+    void leTitulaireQuiPartParMutationLibereLePosteASaDate() {
+        when(repository.findById(5L)).thenReturn(Map.of("id", 5, "nombre_places", 1));
+        // Le titulaire part en mutation dans six mois, bien avant sa retraite.
+        Map<String, Object> titulaire = new HashMap<>(Map.of("id", 4, "retraite_possible", aujourdhui.plusYears(15),
+                "depart_annonce", aujourdhui.plusMonths(6), "depart_nature", "DEMANDE_MUTATION"));
+        when(repository.titulairesDuPoste(5L)).thenReturn(List.of(titulaire));
+        // Le candidat a droit à la retraite dans trois ans : après le départ du titulaire.
+        when(repository.agentsPourPoste(5L, null)).thenReturn(List.of(agent(40, "CANDIDAT", true, aujourdhui.plusYears(3), 6)));
+        sansProfils();
+
+        @SuppressWarnings("unchecked")
+        List<String> attentions = (List<String>) service.candidatsReleve(5L).get(0).get("attentions");
+        assertTrue(attentions.stream().noneMatch(a -> a.startsWith("Peut partir à la retraite le ")), attentions.toString());
+    }
 }

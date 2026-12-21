@@ -139,6 +139,23 @@ public class PosteService {
         return resultat.get(0);
     }
 
+    /**
+     * Le départ d'un titulaire : une retraite demandée ou programmée, sinon le plus proche
+     * entre son autre départ annoncé (mutation, départ) et son droit à la retraite.
+     */
+    private static LocalDate departDuTitulaire(Map<String, Object> titulaire) {
+        LocalDate annonce = date(titulaire.get("depart_annonce"));
+        LocalDate droit = date(titulaire.get("retraite_possible"));
+        Object nature = titulaire.get("depart_nature");
+        if (annonce != null && ("DEMANDE_RETRAITE".equals(nature) || "RETRAITE_PROGRAMMEE".equals(nature))) {
+            return annonce;
+        }
+        if (annonce == null) {
+            return droit;
+        }
+        return droit == null || annonce.isBefore(droit) ? annonce : droit;
+    }
+
     private static final java.time.format.DateTimeFormatter JOUR =
             java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -157,9 +174,10 @@ public class PosteService {
         LocalDate aujourdhui = LocalDate.now();
         List<Map<String, Object>> titulaires = posteRepository.titulairesDuPoste(posteId);
         int places = poste.get("nombre_places") instanceof Number nombre ? nombre.intValue() : 1;
-        // Une place déjà libre l'est aujourd'hui ; sinon le poste se libère au premier départ d'un titulaire.
+        // Une place déjà libre l'est aujourd'hui ; sinon le poste se libère au premier départ d'un
+        // titulaire : départ annoncé ou droit à la retraite, selon la même règle que l'état des postes.
         LocalDate liberation = titulaires.size() < places ? aujourdhui
-                : titulaires.stream().map(titulaire -> date(titulaire.get("retraite_possible")))
+                : titulaires.stream().map(PosteService::departDuTitulaire)
                 .filter(java.util.Objects::nonNull).min(LocalDate::compareTo)
                 .map(jour -> jour.isBefore(aujourdhui) ? aujourdhui : jour).orElse(aujourdhui);
         List<Map<String, Object>> agents = posteRepository.agentsPourPoste(posteId, seulAgent);
@@ -282,6 +300,11 @@ public class PosteService {
                 score -= 30;
                 attentions.add("Part lui-même à la retraite le " + retraite.format(JOUR));
             }
+            // Déjà en route vers un autre poste : le choisir ici défait une mutation en cours.
+            if (ligne.get("mutation_en_cours") != null) {
+                score -= 20;
+                attentions.add("A déjà une mutation en cours vers " + ligne.get("mutation_en_cours"));
+            }
             if (ligne.get("deja_choisi_pour") != null) {
                 score -= 10;
                 attentions.add("Déjà choisi pour le poste " + ligne.get("deja_choisi_pour"));
@@ -297,7 +320,7 @@ public class PosteService {
             candidat.put("score", score);
             candidat.put("raisons", raisons);
             candidat.put("attentions", attentions);
-            for (String interne : List.of("categorie_min", "categorie_id", "deja_occupe_jusquau", "deja_occupe_depuis",
+            for (String interne : List.of("mutation_en_cours", "categorie_min", "categorie_id", "deja_occupe_jusquau", "deja_occupe_depuis",
                     "occupants_poste_actuel", "poste_actuel_id")) {
                 candidat.remove(interne);
             }

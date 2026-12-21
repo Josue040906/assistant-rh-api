@@ -130,4 +130,23 @@ class ReleveServiceTests {
         assertThrows(IllegalArgumentException.class, () -> service.tableau(0));
         assertThrows(IllegalArgumentException.class, () -> service.tableau(11));
     }
+
+    @Test
+    void unChoixDontLeDepartAEteAnnuleResteVisibleEnAttente() {
+        when(postes.etatDesPostes(isNull(), isNull(), any())).thenReturn(List.of(
+                poste(5, "Comptable", 1, "Service du Personnel",
+                        List.of(occupant(1, "Lova", null, null, aujourdhui.plusYears(20))))));
+        when(plans.plans()).thenReturn(List.of(Map.of("poste_id", 5, "successeur_id", 7, "statut", "A_PREPARER")));
+
+        Map<String, Object> tableau = service.tableau(2);
+
+        assertEquals(List.of(), tableau.get("postes"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> attente = (List<Map<String, Object>>) tableau.get("plans_en_attente");
+        assertEquals(1, attente.size());
+        assertEquals("Comptable", attente.get(0).get("poste"));
+        assertEquals(null, attente.get(0).get("depart_prevu"));
+        assertEquals(List.of("Lova TEST"), attente.get(0).get("titulaires"));
+        assertEquals(7, ((Map<?, ?>) attente.get(0).get("releve")).get("successeur_id"));
+    }
 }
