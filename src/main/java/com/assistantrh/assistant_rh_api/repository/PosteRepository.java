@@ -289,28 +289,12 @@ public class PosteRepository {
     }
 
     /**
-     * Les agents en poste (affectation en cours, pas à la retraite) avec ce qui
-     * annonce leur départ du poste : le plus proche entre une demande de retraite
-     * ou de mutation vers un autre poste (créée ou acceptée), une retraite, un
-     * départ ou une mutation vers un autre poste déjà programmés (depart_annonce,
-     * depart_nature) ; et le jour où la durée de service exigée (donnée du type
-     * RETRAITE) est atteinte.
+     * Le départ annoncé le plus proche du titulaire « e » de l'affectation « a »
+     * (colonnes annonce.date_effet, annonce.nature) : demande de retraite ou de
+     * mutation vers un autre poste (créée ou acceptée), retraite, départ ou
+     * mutation vers un autre poste programmés. Partagé avec le contrôle de place.
      */
-    public List<Map<String, Object>> occupants(Long serviceId, Long directionId) {
-        return jdbcTemplate.queryForList("""
-            SELECT a.poste_id, e.id, e.nom, e.prenom, e.matricule, e.photo,
-                   te.nom AS type_emploi, ca.code AS categorie, e.categorie_id,
-                   annonce.date_effet AS depart_annonce, annonce.nature AS depart_nature,
-                   (SELECT (e.date_embauche + MAKE_INTERVAL(years => t.anciennete_service_min_annees))::date
-                    FROM type_document t WHERE t.code = 'RETRAITE') AS retraite_possible,
-                   (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id
-                      AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin) AS en_conge_jusquau
-            FROM affectation a
-            JOIN employe e ON e.id = a.employe_id
-            JOIN poste p ON p.id = a.poste_id
-            JOIN service s ON s.id = p.service_id
-            LEFT JOIN type_emploi te ON te.id = e.type_emploi_id
-            LEFT JOIN categorie ca ON ca.id = e.categorie_id
+    static final String DEPART_ANNONCE = """
             LEFT JOIN LATERAL (
                 SELECT depart.date_effet, depart.nature
                 FROM (
@@ -339,6 +323,32 @@ public class PosteRepository {
                 ORDER BY depart.date_effet, depart.rang
                 LIMIT 1
             ) annonce ON TRUE
+            """;
+
+    /**
+     * Les agents en poste (affectation en cours, pas à la retraite) avec ce qui
+     * annonce leur départ du poste : le plus proche entre une demande de retraite
+     * ou de mutation vers un autre poste (créée ou acceptée), une retraite, un
+     * départ ou une mutation vers un autre poste déjà programmés (depart_annonce,
+     * depart_nature) ; et le jour où la durée de service exigée (donnée du type
+     * RETRAITE) est atteinte.
+     */
+    public List<Map<String, Object>> occupants(Long serviceId, Long directionId) {
+        return jdbcTemplate.queryForList("""
+            SELECT a.poste_id, e.id, e.nom, e.prenom, e.matricule, e.photo,
+                   te.nom AS type_emploi, ca.code AS categorie, e.categorie_id,
+                   annonce.date_effet AS depart_annonce, annonce.nature AS depart_nature,
+                   (SELECT (e.date_embauche + MAKE_INTERVAL(years => t.anciennete_service_min_annees))::date
+                    FROM type_document t WHERE t.code = 'RETRAITE') AS retraite_possible,
+                   (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id
+                      AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin) AS en_conge_jusquau
+            FROM affectation a
+            JOIN employe e ON e.id = a.employe_id
+            JOIN poste p ON p.id = a.poste_id
+            JOIN service s ON s.id = p.service_id
+            LEFT JOIN type_emploi te ON te.id = e.type_emploi_id
+            LEFT JOIN categorie ca ON ca.id = e.categorie_id
+            """ + DEPART_ANNONCE + """
             WHERE a.date_fin IS NULL AND agent_en_activite(e.id)
               AND (?::bigint IS NULL OR p.service_id = ?)
               AND (?::bigint IS NULL OR s.direction_id = ?)

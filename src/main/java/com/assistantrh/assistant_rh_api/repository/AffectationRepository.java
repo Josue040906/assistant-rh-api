@@ -192,6 +192,78 @@ public class AffectationRepository {
             """, employeId == null ? 0 : employeId, posteId);
     }
 
+    /** Les titulaires actuels du poste (sauf employeId) : pour chacun, son départ annoncé le plus proche, ou null. */
+    public List<java.time.LocalDate> departsAnnonces(Integer posteId, Integer employeId) {
+        return jdbcTemplate.query("""
+            SELECT annonce.date_effet
+            FROM affectation a
+            JOIN employe e ON e.id = a.employe_id
+            """ + PosteRepository.DEPART_ANNONCE + """
+            WHERE a.poste_id = ? AND a.date_fin IS NULL
+              AND agent_en_activite(e.id) AND a.employe_id <> ?
+            """, (rs, i) -> {
+                java.sql.Date jour = rs.getDate(1);
+                return jour == null ? null : jour.toLocalDate();
+            }, posteId, employeId == null ? 0 : employeId);
+    }
+
+    /**
+     * Les arrivées déjà décidées vers ce poste : mutation acceptée ou programmée
+     * d'un autre agent qui ne l'occupe pas encore, quelle que soit sa date.
+     */
+    public int arriveesDecidees(Integer posteId, Integer employeId) {
+        Integer total = jdbcTemplate.queryForObject("""
+            SELECT COUNT(DISTINCT arrivee.employe_id)::int FROM (
+                SELECT d.employe_id
+                FROM document d
+                JOIN type_document t ON t.id = d.type_document_id
+                WHERE t.code = 'MUTATION' AND d.statut = 'ACCEPTE'
+                  AND (d.donnees -> 'situationDemandee' ->> 'posteId') = CAST(? AS text)
+                UNION ALL
+                SELECT dp.employe_id
+                FROM decision_programmee dp
+                WHERE dp.type_code = 'MUTATION' AND dp.statut = 'PROGRAMMEE'
+                  AND (dp.donnees ->> 'posteId') = CAST(? AS text)
+            ) arrivee
+            WHERE arrivee.employe_id <> ? AND agent_en_activite(arrivee.employe_id)
+              AND NOT EXISTS (SELECT 1 FROM affectation a
+                              WHERE a.employe_id = arrivee.employe_id AND a.poste_id = ? AND a.date_fin IS NULL)
+            """, Integer.class, posteId, posteId, employeId == null ? 0 : employeId, posteId);
+        return total == null ? 0 : total;
+    }
+
+    /**
+     * Refuse une affectation sur ce poste à la date d'effet « jour » s'il sera
+     * complet ce jour-là. Pour une date à venir, les titulaires dont le départ
+     * est annoncé au plus tard ce jour-là libèrent leur place, et les arrivées
+     * déjà décidées en prennent une. Aujourd'hui ou avant : l'occupation réelle.
+     */
+    public void verifierPlaceLibreAu(Integer posteId, Integer employeId, java.time.LocalDate jour) {
+        java.time.LocalDate aujourdhui = java.time.LocalDate.now();
+        if (jour == null || !jour.isAfter(aujourdhui)) {
+            verifierPlaceLibre(posteId, employeId);
+            return;
+        }
+        Map<String, Object> occupation = occupationPoste(posteId, employeId);
+        int places = ((Number) occupation.get("places")).intValue();
+        List<java.time.LocalDate> departs = departsAnnonces(posteId, employeId);
+        long partis = departs.stream().filter(depart -> depart != null && !depart.isAfter(jour)).count();
+        int arrivees = arriveesDecidees(posteId, employeId);
+        long occupes = departs.size() - partis + arrivees;
+        if (occupes < places) {
+            return;
+        }
+        java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        java.util.Optional<java.time.LocalDate> prochain = departs.stream()
+                .filter(depart -> depart != null && depart.isAfter(jour)).min(java.time.LocalDate::compareTo);
+        throw new IllegalArgumentException("Le poste « " + occupation.get("intitule") + " » sera complet le "
+                + jour.format(format) + " (" + occupes + "/" + places + ")"
+                + (arrivees > 0 ? ", arrivées déjà décidées comprises" : "")
+                + (prochain.isPresent() && arrivees == 0
+                        ? " : un titulaire part le " + prochain.get().format(format) + ", choisissez cette date ou une date suivante."
+                        : " : libérez une place ou augmentez son nombre de places."));
+    }
+
     /** Refuse une affectation sur un poste dont toutes les places sont prises. */
     public void verifierPlaceLibre(Integer posteId, Integer employeId) {
         Map<String, Object> occupation = occupationPoste(posteId, employeId);

@@ -209,9 +209,11 @@ public class DecisionProgrammeeService {
                         ? Optional.empty() : Optional.of(String.valueOf(analyse.get("raison")));
             }
             case "RECLASSEMENT" -> reclassementService.empechement(employeId);
+            // La place est vérifiée à la date d'effet : un titulaire qui part avant la libère.
             case "MUTATION" -> donnees.get("posteId") == null || donnees.get("serviceId") == null
                     ? Optional.of("Choisissez le service et le poste de la nouvelle affectation.")
-                    : Optional.empty();
+                    : affectationService.empechementMutation(employeId, entier(donnees.get("posteId")),
+                            entier(donnees.get("serviceId")), texte(donnees.get("lieuTravail")), effet);
             case "RETRAITE" -> documentRhRepository.dateRetraitePossible(employeId)
                     .map(possible -> effet.isBefore(possible)
                             ? "La durée de service exigée sera atteinte le " + possible.format(JOUR)

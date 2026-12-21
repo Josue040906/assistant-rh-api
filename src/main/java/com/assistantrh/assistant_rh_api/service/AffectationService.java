@@ -302,8 +302,9 @@ public class AffectationService {
                     + (lieuActuel == null ? "" : ", à " + lieuActuel) + " : rien ne changerait.");
         }
         try {
-            // Un poste complet n'accueille personne de plus (l'agent lui-même n'est pas compté).
-            affectationRepository.verifierPlaceLibre(posteId, employeId);
+            // Un poste complet à la date d'effet n'accueille personne de plus (l'agent lui-même
+            // n'est pas compté) ; un titulaire dont le départ est annoncé avant libère sa place.
+            affectationRepository.verifierPlaceLibreAu(posteId, employeId, dateEffet);
         } catch (IllegalArgumentException complet) {
             return Optional.of(complet.getMessage());
         }
