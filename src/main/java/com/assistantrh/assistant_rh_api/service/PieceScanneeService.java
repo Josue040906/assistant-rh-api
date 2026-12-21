@@ -37,7 +37,23 @@ public class PieceScanneeService {
     public Map<String, Object> deposer(
             Integer acteurId, String cibleType, Integer cibleId, String nomFichier, byte[] contenu
     ) {
-        String type = verifierCible(cibleType, cibleId);
+        return enregistrer(acteurId, verifierCible(cibleType, cibleId), cibleId, nomFichier, contenu);
+    }
+
+    /**
+     * Le fichier d'une pièce justificative, attaché à son opération. Réservé au
+     * service des pièces justificatives, qui vérifie l'opération et la pièce.
+     */
+    @Transactional
+    public Map<String, Object> deposerPourOperation(
+            Integer acteurId, Integer operationId, String nomFichier, byte[] contenu
+    ) {
+        return enregistrer(acteurId, "OPERATION", operationId, nomFichier, contenu);
+    }
+
+    private Map<String, Object> enregistrer(
+            Integer acteurId, String type, Integer cibleId, String nomFichier, byte[] contenu
+    ) {
         String nom = nomFichier == null || nomFichier.isBlank()
                 ? "piece-scannee"
                 : nomFichier.strip().replaceAll("[\\p{Cntrl}\\\\/]", "_");

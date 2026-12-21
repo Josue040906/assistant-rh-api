@@ -106,6 +106,7 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
                         + "|carrieres(?:/.*)?"
                         + "|documents(?:/.*)?"
                         + "|pieces-scannees(?:/.*)?"
+                        + "|pieces-justificatives(?:/.*)?"
                         + "|notifications(?:/.*)?"
                         + "|organisation(?:/.*)?"
                         + "|directions(?:/.*)?"

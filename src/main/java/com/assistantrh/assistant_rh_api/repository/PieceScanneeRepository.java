@@ -21,6 +21,7 @@ public class PieceScanneeRepository {
             case "DOCUMENT" -> "document";
             case "DIPLOME" -> "employe_diplome";
             case "AGENT" -> "employe";
+            case "OPERATION" -> "operation_rh";
             default -> throw new IllegalArgumentException("Type de cible inconnu : " + cibleType);
         };
         Integer nombre = jdbcTemplate.queryForObject(
