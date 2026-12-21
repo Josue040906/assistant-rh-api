@@ -30,7 +30,8 @@ class PosteServiceTests {
 
     private static Map<String, Object> occupant(int posteId, int agentId, LocalDate droit) {
         Map<String, Object> ligne = new HashMap<>(Map.of("poste_id", posteId, "id", agentId, "nom", "AGENT"));
-        ligne.put("depart_demande", null);
+        ligne.put("depart_annonce", null);
+        ligne.put("depart_nature", null);
         ligne.put("retraite_possible", Date.valueOf(droit));
         return ligne;
     }
@@ -50,6 +51,57 @@ class PosteServiceTests {
         assertEquals("COMPLET", etat.get(1).get("statut"));
         assertEquals("SE_LIBERE", etat.get(2).get("statut"));
         assertEquals(bientot, etat.get(2).get("se_libere_le"));
+    }
+
+    private static Map<String, Object> partant(int posteId, int agentId, LocalDate droit, LocalDate annonce, String nature) {
+        Map<String, Object> ligne = occupant(posteId, agentId, droit);
+        ligne.put("depart_annonce", Date.valueOf(annonce));
+        ligne.put("depart_nature", nature);
+        return ligne;
+    }
+
+    @Test
+    void unTitulaireQuiPartParMutationLibereSonPoste() {
+        LocalDate loin = LocalDate.now().plusYears(10);
+        LocalDate mutation = LocalDate.now().plusMonths(2);
+        when(repository.postesAvecPlaces(null, null)).thenReturn(List.of(poste(1, 1), poste(2, 1)));
+        when(repository.occupants(null, null)).thenReturn(List.of(
+                partant(1, 10, loin, mutation, "DEMANDE_MUTATION"),
+                partant(2, 20, loin, mutation.plusMonths(1), "MUTATION_PROGRAMMEE")));
+
+        List<Map<String, Object>> etat = service.etatDesPostes(null, null);
+
+        assertEquals("SE_LIBERE", etat.get(0).get("statut"));
+        assertEquals(mutation, etat.get(0).get("se_libere_le"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> titulaire = ((List<Map<String, Object>>) etat.get(0).get("occupants")).get(0);
+        assertEquals("DEMANDE_MUTATION", titulaire.get("motif_depart"));
+        assertEquals("SE_LIBERE", etat.get(1).get("statut"));
+    }
+
+    @Test
+    void uneMutationApresLeDroitALaRetraiteNeRemplacePasLeDroit() {
+        LocalDate droit = LocalDate.now().plusMonths(4);
+        when(repository.postesAvecPlaces(null, null)).thenReturn(List.of(poste(1, 1)));
+        when(repository.occupants(null, null)).thenReturn(List.of(
+                partant(1, 10, droit, droit.plusMonths(3), "MUTATION_PROGRAMMEE")));
+
+        Map<String, Object> poste = service.etatDesPostes(null, null).get(0);
+
+        assertEquals(droit, poste.get("se_libere_le"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> titulaire = ((List<Map<String, Object>>) poste.get("occupants")).get(0);
+        assertEquals("DROIT_RETRAITE", titulaire.get("motif_depart"));
+    }
+
+    @Test
+    void uneRetraiteDemandeeApresLeDroitFixeLaDate() {
+        LocalDate droit = LocalDate.now().plusMonths(4);
+        when(repository.postesAvecPlaces(null, null)).thenReturn(List.of(poste(1, 1)));
+        when(repository.occupants(null, null)).thenReturn(List.of(
+                partant(1, 10, droit, droit.plusMonths(6), "DEMANDE_RETRAITE")));
+
+        assertEquals(droit.plusMonths(6), service.etatDesPostes(null, null).get(0).get("se_libere_le"));
     }
 
     @Test

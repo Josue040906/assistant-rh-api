@@ -57,8 +57,9 @@ public class PosteService {
 
     /**
      * Les postes (d'un service, d'une direction, ou tous) et leur état : places,
-     * occupants, places libres, et le premier départ annoncé dans l'année
-     * (demande de retraite, ou droit à la retraite atteint d'ici douze mois).
+     * occupants, places libres, et le premier départ annoncé (demande de retraite
+     * ou de mutation vers un autre poste, retraite, départ ou mutation programmés),
+     * ou le droit à la retraite atteint d'ici douze mois.
      * statut : LIBRE (au moins une place libre), SE_LIBERE (complet, un départ
      * annoncé), COMPLET.
      */
@@ -67,10 +68,14 @@ public class PosteService {
     }
 
     /**
-     * Le même état, avec les départs prévus jusqu'à « horizon » : une demande de
-     * retraite en cours (sans réponse ou acceptée), sinon le droit au départ atteint
-     * d'ici là (un droit déjà dépassé compte pour aujourd'hui). Une seule source
-     * pour l'organigramme et pour le plan de relève.
+     * Le même état, avec les départs prévus jusqu'à « horizon » : un départ
+     * annoncé (voir PosteRepository.occupants), sinon le droit au départ atteint
+     * d'ici là (un droit déjà dépassé compte pour aujourd'hui). Une retraite
+     * demandée ou programmée fixe la date même après le droit ; une mutation ou
+     * un autre départ ne compte que s'il précède le droit. Une seule source pour
+     * l'organigramme et pour le plan de relève. motif_depart : la nature du départ
+     * retenu (DEMANDE_RETRAITE, RETRAITE_PROGRAMMEE, DEPART_PROGRAMME,
+     * DEMANDE_MUTATION, MUTATION_PROGRAMMEE) ou DROIT_RETRAITE.
      */
     public List<Map<String, Object>> etatDesPostes(Long serviceId, Long directionId, LocalDate horizon) {
         LocalDate aujourdhui = LocalDate.now();
@@ -78,14 +83,18 @@ public class PosteService {
         for (Map<String, Object> occupant : posteRepository.occupants(serviceId, directionId)) {
             Map<String, Object> agent = new LinkedHashMap<>(occupant);
             Object posteId = agent.remove("poste_id");
-            LocalDate demande = date(agent.remove("depart_demande"));
+            LocalDate annonce = date(agent.remove("depart_annonce"));
+            Object nature = agent.remove("depart_nature");
             LocalDate droit = date(agent.remove("retraite_possible"));
-            LocalDate depart = demande != null ? demande
-                    : droit != null && !droit.isAfter(horizon) ? (droit.isBefore(aujourdhui) ? aujourdhui : droit) : null;
+            LocalDate parDroit = droit != null && !droit.isAfter(horizon)
+                    ? (droit.isBefore(aujourdhui) ? aujourdhui : droit) : null;
+            boolean retraite = "DEMANDE_RETRAITE".equals(nature) || "RETRAITE_PROGRAMMEE".equals(nature);
+            boolean annonceRetenue = annonce != null && (retraite || parDroit == null || !annonce.isAfter(parDroit));
+            LocalDate depart = annonceRetenue ? annonce : parDroit;
             agent.put("depart_prevu", depart);
             // Le jour du droit au départ, même dépassé (« possible depuis le … »).
             agent.put("retraite_possible_le", droit);
-            agent.put("motif_depart", demande != null ? "DEMANDE_RETRAITE" : depart != null ? "DROIT_RETRAITE" : null);
+            agent.put("motif_depart", annonceRetenue ? nature : depart != null ? "DROIT_RETRAITE" : null);
             parPoste.computeIfAbsent(posteId, cle -> new ArrayList<>()).add(agent);
         }
         List<Map<String, Object>> postes = new ArrayList<>();

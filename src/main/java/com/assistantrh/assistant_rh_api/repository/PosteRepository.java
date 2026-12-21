@@ -290,16 +290,17 @@ public class PosteRepository {
 
     /**
      * Les agents en poste (affectation en cours, pas à la retraite) avec ce qui
-     * annonce leur départ : une demande de retraite créée, ou le jour où la durée
-     * de service exigée (donnée du type RETRAITE) est atteinte.
+     * annonce leur départ du poste : le plus proche entre une demande de retraite
+     * ou de mutation vers un autre poste (créée ou acceptée), une retraite, un
+     * départ ou une mutation vers un autre poste déjà programmés (depart_annonce,
+     * depart_nature) ; et le jour où la durée de service exigée (donnée du type
+     * RETRAITE) est atteinte.
      */
     public List<Map<String, Object>> occupants(Long serviceId, Long directionId) {
         return jdbcTemplate.queryForList("""
             SELECT a.poste_id, e.id, e.nom, e.prenom, e.matricule, e.photo,
                    te.nom AS type_emploi, ca.code AS categorie, e.categorie_id,
-                   (SELECT MIN(d.date_effet) FROM document d
-                    JOIN type_document t ON t.id = d.type_document_id
-                    WHERE t.code = 'RETRAITE' AND d.statut IN ('CREE', 'ACCEPTE') AND d.employe_id = e.id) AS depart_demande,
+                   annonce.date_effet AS depart_annonce, annonce.nature AS depart_nature,
                    (SELECT (e.date_embauche + MAKE_INTERVAL(years => t.anciennete_service_min_annees))::date
                     FROM type_document t WHERE t.code = 'RETRAITE') AS retraite_possible,
                    (SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id
@@ -310,6 +311,34 @@ public class PosteRepository {
             JOIN service s ON s.id = p.service_id
             LEFT JOIN type_emploi te ON te.id = e.type_emploi_id
             LEFT JOIN categorie ca ON ca.id = e.categorie_id
+            LEFT JOIN LATERAL (
+                SELECT depart.date_effet, depart.nature
+                FROM (
+                    SELECT d.date_effet,
+                           CASE t.code WHEN 'RETRAITE' THEN 'DEMANDE_RETRAITE' ELSE 'DEMANDE_MUTATION' END AS nature,
+                           CASE t.code WHEN 'RETRAITE' THEN 1 ELSE 4 END AS rang
+                    FROM document d
+                    JOIN type_document t ON t.id = d.type_document_id
+                    WHERE d.employe_id = e.id AND d.statut IN ('CREE', 'ACCEPTE') AND d.date_effet IS NOT NULL
+                      AND (t.code = 'RETRAITE'
+                           OR (t.code = 'MUTATION'
+                               AND (d.donnees -> 'situationDemandee' ->> 'posteId') IS NOT NULL
+                               AND (d.donnees -> 'situationDemandee' ->> 'posteId')::int <> a.poste_id))
+                    UNION ALL
+                    SELECT dp.date_effet,
+                           CASE dp.type_code WHEN 'RETRAITE' THEN 'RETRAITE_PROGRAMMEE'
+                                WHEN 'DEPART' THEN 'DEPART_PROGRAMME' ELSE 'MUTATION_PROGRAMMEE' END,
+                           CASE dp.type_code WHEN 'MUTATION' THEN 3 ELSE 2 END
+                    FROM decision_programmee dp
+                    WHERE dp.employe_id = e.id AND dp.statut = 'PROGRAMMEE'
+                      AND (dp.type_code IN ('RETRAITE', 'DEPART')
+                           OR (dp.type_code = 'MUTATION'
+                               AND (dp.donnees ->> 'posteId') IS NOT NULL
+                               AND (dp.donnees ->> 'posteId')::int <> a.poste_id))
+                ) depart
+                ORDER BY depart.date_effet, depart.rang
+                LIMIT 1
+            ) annonce ON TRUE
             WHERE a.date_fin IS NULL AND agent_en_activite(e.id)
               AND (?::bigint IS NULL OR p.service_id = ?)
               AND (?::bigint IS NULL OR s.direction_id = ?)

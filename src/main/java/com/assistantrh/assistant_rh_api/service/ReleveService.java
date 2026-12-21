@@ -112,7 +112,7 @@ public class ReleveService {
                 libre.put("releve", plans.get(String.valueOf(poste.get("id"))));
                 postesLibres.add(libre);
             }
-            // Une demande de retraite au-delà de l'horizon n'y entre pas encore.
+            // Un départ annoncé au-delà de l'horizon n'y entre pas encore.
             List<Map<String, Object>> partants = occupants.stream()
                     .filter(occupant -> occupant.get("depart_prevu") instanceof LocalDate depart
                             && !depart.isAfter(jusquau)).toList();
@@ -174,6 +174,7 @@ public class ReleveService {
                 titulaire.put("nom", (texte(occupant.get("prenom")) + " " + texte(occupant.get("nom"))).strip());
                 titulaire.put("photo", occupant.get("photo"));
                 titulaire.put("depart_prevu", occupant.get("depart_prevu"));
+                titulaire.put("motif_depart", occupant.get("motif_depart"));
                 return titulaire;
             }).toList());
             postesARisque.add(risque);
