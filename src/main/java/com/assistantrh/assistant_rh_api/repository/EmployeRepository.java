@@ -324,13 +324,17 @@ public class EmployeRepository {
             Integer ancienneCategorieId,
             Integer nouvelleCategorieId
     ) {
+        // La base aligne déjà la catégorie sur la situation en cours (déclencheur) :
+        // trouver la nouvelle catégorie en place n'est pas un conflit. Une troisième
+        // valeur, si : quelqu'un d'autre a changé la catégorie entre-temps.
         return jdbcTemplate.update("""
                 UPDATE employe
                 SET categorie_id = ?
                 WHERE id = ?
-                  AND categorie_id IS NOT DISTINCT FROM ?
+                  AND (categorie_id IS NOT DISTINCT FROM ?
+                       OR categorie_id IS NOT DISTINCT FROM ?)
                 """,
-                nouvelleCategorieId, employeId, ancienneCategorieId
+                nouvelleCategorieId, employeId, ancienneCategorieId, nouvelleCategorieId
         );
     }
 
