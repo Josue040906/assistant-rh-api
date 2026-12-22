@@ -112,8 +112,10 @@ public class ReclassementService {
         }
 
         EtatReclassement etat = construireEtat(employeId);
+        // Rien à décider : un refus clair plutôt qu'un succès sans effet.
         if (!etat.changementNecessaire()) {
-            return formaterResultat(etat, false, LocalDate.now());
+            throw erreur("ALREADY_CLASSIFIED", HttpStatus.CONFLICT,
+                    "Aucun reclassement n'est nécessaire : l'agent est déjà classé selon son diplôme de référence.");
         }
 
         LocalDate effet = dateEffet == null ? LocalDate.now() : dateEffet;

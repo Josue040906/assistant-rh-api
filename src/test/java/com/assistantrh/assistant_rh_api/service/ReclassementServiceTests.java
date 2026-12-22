@@ -129,15 +129,16 @@ class ReclassementServiceTests {
     }
 
     @Test
-    void retourneUnNoOpSansEcritureQuandCategorieEtCorpsSontDejaCibles() {
+    void refuseSansEcritureQuandCategorieEtCorpsSontDejaCibles() {
         preparer(true, 2, 3, List.of(diplome(18, 7, 5,
                 LocalDate.now().minusYears(1), 2, 3)), null);
 
-        Map<String, Object> response = service.confirmer(9, 4, null, null);
+        ReclassementException refus = assertThrows(ReclassementException.class,
+                () -> service.confirmer(9, 4, null, null));
 
-        assertEquals("ALREADY_CLASSIFIED", response.get("resultCode"));
-        assertEquals(Boolean.FALSE, response.get("changed"));
-        assertTrue(response.get("message").toString().contains("Aucun reclassement"));
+        assertEquals("ALREADY_CLASSIFIED", refus.getCode());
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, refus.getStatus());
+        assertTrue(refus.getMessage().contains("Aucun reclassement"));
         verify(employeRepository, never()).updateCategorie(any(), any(), any());
         verify(situationRepository, never()).fermerSituation(any(), any());
         verify(activiteService, never()).enregistrer(any(), any(), any(), any());
@@ -223,8 +224,10 @@ class ReclassementServiceTests {
 
         assertEquals("RECLASSIFIED",
                 service.confirmer(9, 4, null, null).get("resultCode"));
-        assertEquals("ALREADY_CLASSIFIED",
-                service.confirmer(9, 4, null, null).get("resultCode"));
+        ReclassementException refus = assertThrows(ReclassementException.class,
+                () -> service.confirmer(9, 4, null, null));
+        assertEquals("ALREADY_CLASSIFIED", refus.getCode());
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, refus.getStatus());
         verify(employeRepository, times(1)).updateCategorie(9, 3, 2);
         verify(activiteService, times(1)).enregistrer(
                 eq(4), eq(9), eq("MODIFICATION"), any()
