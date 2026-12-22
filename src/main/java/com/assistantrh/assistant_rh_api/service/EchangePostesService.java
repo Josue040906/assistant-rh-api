@@ -46,7 +46,7 @@ public class EchangePostesService {
         if (dateEffet == null) {
             throw new IllegalArgumentException("La date d'effet de l'échange est obligatoire.");
         }
-        if (!dateEffet.isAfter(LocalDate.now(java.time.ZoneId.of("Indian/Antananarivo")))) {
+        if (!dateEffet.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("La date d'effet d'un échange doit être à venir : "
                     + "les deux mutations s'appliquent ensemble ce jour-là.");
         }

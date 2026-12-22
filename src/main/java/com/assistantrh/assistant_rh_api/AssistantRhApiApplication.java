@@ -9,7 +9,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class AssistantRhApiApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(AssistantRhApiApplication.class, args);
+		SpringApplication application = new SpringApplication(AssistantRhApiApplication.class);
+		// Le fuseau de SYGPERS est fixé avant tout composant et toute connexion à la base.
+		application.addListeners(new com.assistantrh.assistant_rh_api.config.FuseauHoraire());
+		application.run(args);
 	}
 
 }
