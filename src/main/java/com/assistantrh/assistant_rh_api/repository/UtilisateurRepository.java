@@ -10,6 +10,12 @@ import java.util.Optional;
 @Repository
 public class UtilisateurRepository {
 
+    /**
+     * Les comptes SYGPERS sont réservés aux agents du Service du Personnel :
+     * un compte ne donne accès que tant que son agent y est affecté.
+     */
+    public static final int SERVICE_DU_PERSONNEL = 2;
+
     private final JdbcTemplate jdbcTemplate;
 
     public UtilisateurRepository(JdbcTemplate jdbcTemplate) {
@@ -269,9 +275,9 @@ public class UtilisateurRepository {
                 WHERE u.id = ?
                   AND u.statut_compte = 'ACTIF'
                   AND u.role IN ('SPERS_AGENT', 'SPERS_CHEF')
-                  AND a.service_id = 2
+                  AND a.service_id = %d
             )
-            """;
+            """.formatted(SERVICE_DU_PERSONNEL);
 
         Boolean resultat = jdbcTemplate.queryForObject(
                 sql,
@@ -280,6 +286,39 @@ public class UtilisateurRepository {
         );
 
         return Boolean.TRUE.equals(resultat);
+    }
+
+    /**
+     * Ferme le compte actif de l'agent (retraite, départ) : il ne peut plus se
+     * connecter. Le compte n'est pas supprimé, le journal garde ses actions.
+     * Renvoie l'e-mail du compte fermé, ou rien s'il n'y en avait pas.
+     */
+    public Optional<String> fermerCompteDe(int employeId) {
+        return jdbcTemplate.queryForList("""
+                UPDATE utilisateur u
+                SET statut_compte = 'DESACTIVE'
+                FROM employe e
+                WHERE e.id = ? AND e.user_id = u.id AND u.statut_compte = 'ACTIF'
+                RETURNING u.email
+                """, String.class, employeId).stream().findFirst();
+    }
+
+    /** Après une mutation : ferme le compte si l'agent n'est plus affecté au Service du Personnel. */
+    public Optional<String> fermerCompteHorsServiceDuPersonnel(int employeId) {
+        return jdbcTemplate.queryForList("""
+                UPDATE utilisateur u
+                SET statut_compte = 'DESACTIVE'
+                FROM employe e
+                WHERE e.id = ? AND e.user_id = u.id AND u.statut_compte = 'ACTIF'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM affectation af
+                      WHERE af.employe_id = e.id
+                        AND af.date_fin IS NULL
+                        AND af.date_debut <= CURRENT_DATE
+                        AND af.service_id = %d
+                  )
+                RETURNING u.email
+                """.formatted(SERVICE_DU_PERSONNEL), String.class, employeId).stream().findFirst();
     }
 
     public boolean mettreAJourStatut(

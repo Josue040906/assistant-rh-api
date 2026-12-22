@@ -107,6 +107,9 @@ public class RetraiteService {
         activiteService.enregistrer(acteurId, employeId, "RETRAITE",
                 "Départ à la retraite de l'agent " + matricule + " le " + dateEffet.format(JOUR)
                         + (referenceActe == null ? "" : " (" + referenceActe + ")"));
+        utilisateurRepository.fermerCompteDe(employeId).ifPresent(email ->
+                activiteService.enregistrer(acteurId, employeId, "MODIFICATION",
+                        "Fermeture du compte SYGPERS " + email + " : l'agent " + matricule + " est parti à la retraite."));
         if (messages != null) {
             messages.retraiteEnregistree(employeId, dateEffet);
         }

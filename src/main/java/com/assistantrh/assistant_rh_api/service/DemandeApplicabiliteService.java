@@ -153,34 +153,18 @@ public class DemandeApplicabiliteService {
                         : "La demande " + reference + " est déjà en cours pour cette opération : traitez-la ou annulez-la.");
     }
 
-    /**
-     * Le poste, le service et le lieu qu'une demande de mutation vise, complétés
-     * par l'affectation actuelle quand la demande ne change que le lieu.
-     */
-    public record CibleMutation(Integer posteId, Integer serviceId, String lieuTravail) { }
+    /** Le poste et le service qu'une demande de mutation vise. */
+    public record CibleMutation(Integer posteId, Integer serviceId) { }
 
     public CibleMutation cibleMutation(Integer employeId, Map<String, Object> donnees) {
         Map<String, Object> cible = carte(donnees.get("situationDemandee"));
         Integer posteId = entier(cible.get("posteId"));
         Integer serviceId = entier(cible.get("serviceId"));
-        String lieu = cible.get("lieuTravail") == null || cible.get("lieuTravail").toString().isBlank()
-                ? null : cible.get("lieuTravail").toString();
-        if (posteId != null) {
-            return new CibleMutation(posteId, serviceId, lieu);
-        }
-        Map<String, Object> actuelle = affectationRepository.findActiveByEmployeId(employeId);
-        if (actuelle == null) {
-            throw new IllegalArgumentException("L'agent n'a pas d'affectation en cours à modifier.");
-        }
-        if (serviceId != null && !Objects.equals(serviceId, entier(actuelle.get("service_id")))) {
+        if (posteId == null) {
             throw new IllegalArgumentException(
-                    "Précisez le poste dans le nouveau service : une affectation exige un poste.");
+                    "Précisez le service et le poste : une affectation exige un poste.");
         }
-        if (serviceId == null && lieu == null) {
-            throw new IllegalArgumentException(
-                    "Précisez le service et le poste : une direction seule ne suffit pas.");
-        }
-        return new CibleMutation(entier(actuelle.get("poste_id")), entier(actuelle.get("service_id")), lieu);
+        return new CibleMutation(posteId, serviceId);
     }
 
     private Optional<String> empechementMutation(Integer employeId, Map<String, Object> donnees, LocalDate dateEffet) {
@@ -194,7 +178,7 @@ public class DemandeApplicabiliteService {
             return Optional.of("Le service visé par la demande est inconnu.");
         }
         return affectationService.empechementMutation(
-                employeId, cible.posteId(), cible.serviceId(), cible.lieuTravail(), dateEffet);
+                employeId, cible.posteId(), cible.serviceId(), dateEffet);
     }
 
     /**

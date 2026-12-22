@@ -42,12 +42,12 @@ BEGIN
         SELECT categorie_id INTO v_cat FROM niveau_diplome WHERE id = v_niveau;
 
         INSERT INTO employe (matricule, nom, prenom, sexe, adresse, cin, telephone, date_naissance, lieu_naissance,
-                             date_embauche, type_emploi_id, categorie_id, lieu_travail, date_retraite)
+                             date_embauche, type_emploi_id, categorie_id, date_retraite)
         VALUES ('MEF-DEP-' || LPAD(k::text, 3, '0'), noms[1 + (k * 5) % array_length(noms, 1)],
                 prenoms[1 + k % array_length(prenoms, 1)], v_sexe, 'Antananarivo',
                 '1019' || LPAD((9500 + k)::text, 8, '0'), '03323' || LPAD(k::text, 5, '0'),
                 (v_embauche - make_interval(years => 23 + k % 7))::date, 'Antananarivo', v_embauche,
-                (SELECT id FROM type_emploi WHERE nom = v_type), v_cat, 'Siège administratif',
+                (SELECT id FROM type_emploi WHERE nom = v_type), v_cat,
                 CASE WHEN v_motif = 'RETRAITE' THEN v_depart END)
         RETURNING id INTO v_id;
 

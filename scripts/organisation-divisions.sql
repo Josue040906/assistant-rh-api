@@ -61,10 +61,10 @@ DECLARE
 BEGIN
     SELECT categorie_id INTO v_cat FROM niveau_diplome WHERE id = niveau;
     INSERT INTO employe (matricule, nom, prenom, sexe, adresse, cin, telephone, date_naissance,
-                         lieu_naissance, date_embauche, type_emploi_id, categorie_id, lieu_travail)
+                         lieu_naissance, date_embauche, type_emploi_id, categorie_id)
     VALUES (mat, p_nom, p_prenom, p_sexe, 'Antananarivo', '1019' || LPAD((8800 + rang)::text, 8, '0'),
             '03321' || LPAD(rang::text, 5, '0'), naissance, 'Antananarivo', embauche,
-            (SELECT id FROM type_emploi WHERE nom = 'Fonctionnaire'), v_cat, 'Siège administratif')
+            (SELECT id FROM type_emploi WHERE nom = 'Fonctionnaire'), v_cat)
     RETURNING id INTO v_id;
 
     SELECT domaine_id, etablissement_id INTO v_dom, v_etab

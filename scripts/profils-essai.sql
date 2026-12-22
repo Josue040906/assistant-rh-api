@@ -62,10 +62,10 @@ BEGIN
     v_rang := substr(mat, 7)::int;
     SELECT categorie_id INTO v_cat FROM niveau_diplome WHERE id = niveau;
     INSERT INTO employe (matricule, nom, prenom, sexe, adresse, cin, telephone, date_naissance,
-                         lieu_naissance, date_embauche, type_emploi_id, categorie_id, lieu_travail)
+                         lieu_naissance, date_embauche, type_emploi_id, categorie_id)
     VALUES (mat, p_nom, p_prenom, p_sexe, 'Antananarivo', '1019' || LPAD((7700 + v_rang)::text, 8, '0'),
             '03320' || LPAD(v_rang::text, 5, '0'), naissance, 'Antananarivo', embauche,
-            (SELECT te.id FROM type_emploi te WHERE te.nom = p_type), v_cat, 'Siège administratif')
+            (SELECT te.id FROM type_emploi te WHERE te.nom = p_type), v_cat)
     RETURNING id INTO v_id;
     PERFORM pg_temp.diplome(v_id, niveau, obtention, TRUE);
     INSERT INTO affectation (employe_id, poste_id, service_id, date_debut, observation)

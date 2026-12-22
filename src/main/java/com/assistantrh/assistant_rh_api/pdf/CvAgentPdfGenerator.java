@@ -114,7 +114,7 @@ public class CvAgentPdfGenerator {
             ligne.setSpacingBefore(2);
             texte.addElement(ligne);
         }
-        String direction = joindre(" · ", agent.get("direction"), agent.get("lieu_travail"));
+        String direction = joindre(" · ", agent.get("direction"));
         if (!direction.isEmpty()) {
             texte.addElement(new Paragraph(direction, discret));
         }

@@ -119,7 +119,6 @@ public class ProfilAgentService {
         informationsPersonnelles.put("localiteResidenceId", details.get("localite_residence_id"));
         informationsPersonnelles.put("localiteResidenceNom", details.get("localite_residence_nom"));
         informationsPersonnelles.put("localiteResidenceNiveau", details.get("localite_residence_niveau"));
-        informationsPersonnelles.put("lieuTravail", details.get("lieu_travail"));
         profil.put("informationsPersonnelles", informationsPersonnelles);
 
         Map<String, Object> situationProfessionnelle = new LinkedHashMap<>();

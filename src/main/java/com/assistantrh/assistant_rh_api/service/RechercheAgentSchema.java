@@ -86,7 +86,6 @@ final class RechercheAgentSchema {
             Map.entry("email", Champ.de("e.email", Type.TEXTE)),
             Map.entry("telephone", Champ.de("e.telephone", Type.TEXTE)),
             Map.entry("lieu_naissance", Champ.de("e.lieu_naissance", Type.TEXTE)),
-            Map.entry("lieu_travail", Champ.de("e.lieu_travail", Type.TEXTE)),
             Map.entry("residence", Champ.de("lr.nom", Type.TEXTE)),
             Map.entry("poste", Champ.de("p.intitule", Type.TEXTE)),
             Map.entry("service", Champ.de("concat_ws(' ', s.code, s.nom)", Type.TEXTE)),

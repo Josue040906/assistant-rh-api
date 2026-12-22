@@ -36,7 +36,6 @@ public class AffectationService {
     private final PosteService posteService;
     private final ServiceService serviceService;
     private final UtilisateurService utilisateurService;
-    private final VilleService villeService;
 
     public AffectationService(
             AffectationRepository affectationRepository,
@@ -44,8 +43,7 @@ public class AffectationService {
             ActiviteService activiteService,
             PosteService posteService,
             ServiceService serviceService,
-            UtilisateurService utilisateurService,
-            VilleService villeService
+            UtilisateurService utilisateurService
     ) {
         this.affectationRepository = affectationRepository;
         this.employeRepository = employeRepository;
@@ -53,7 +51,6 @@ public class AffectationService {
         this.posteService = posteService;
         this.serviceService = serviceService;
         this.utilisateurService = utilisateurService;
-        this.villeService = villeService;
     }
 
     /**
@@ -68,7 +65,6 @@ public class AffectationService {
             Integer acteurId,
             Integer posteId,
             Integer serviceId,
-            String lieuTravail,
             LocalDate dateEffet,
             String referenceActe,
             String observation
@@ -120,7 +116,7 @@ public class AffectationService {
         }
 
         // Les mêmes règles qu'une demande de mutation vérifie dès sa création.
-        empechementMutation(employeId, posteId, serviceId, lieuTravail, dateEffet)
+        empechementMutation(employeId, posteId, serviceId, dateEffet)
                 .ifPresent(raison -> {
                     throw new IllegalArgumentException(raison);
                 });
@@ -134,15 +130,6 @@ public class AffectationService {
                 toInteger(
                         affectationActuelle.get("id")
                 );
-
-        String ancienLieuTravail =
-                employe.get("lieu_travail") == null
-                        ? null
-                        : employe.get("lieu_travail").toString();
-
-        String nouveauLieuTravail = lieuTravail == null || lieuTravail.isBlank()
-                ? ancienLieuTravail
-                : villeService.validerVille(lieuTravail, "Le lieu de travail");
 
         Date sqlDateEffet =
                 Date.valueOf(dateEffet);
@@ -181,23 +168,6 @@ public class AffectationService {
             );
         }
 
-        /*
-         * 3. Le lieu de travail reste une information directe
-         * de l'agent. Le poste et le service, eux, sont uniquement
-         * dans affectation.
-         */
-        int modificationLieu =
-                employeRepository.updateLieuTravail(
-                        employeId,
-                        nouveauLieuTravail
-                );
-
-        if (modificationLieu != 1) {
-            throw new IllegalStateException(
-                    "Le lieu de travail de l'agent n'a pas pu être mis à jour."
-            );
-        }
-
         String ancienPoste =
                 String.valueOf(
                         affectationActuelle.get("poste")
@@ -233,6 +203,11 @@ public class AffectationService {
                         + " / "
                         + nouveauService
         );
+        // Les comptes SYGPERS sont réservés au Service du Personnel : qui le quitte perd le sien.
+        utilisateurService.fermerCompteHorsServiceDuPersonnel(employeId).ifPresent(email ->
+                activiteService.enregistrer(acteurId, employeId, "MODIFICATION",
+                        "Fermeture du compte SYGPERS " + email + " : l'agent " + employe.get("matricule")
+                                + " ne fait plus partie du Service du Personnel."));
         // L'agent prend le poste pour lequel il était pressenti : la relève est pourvue.
         if (plansReleve != null && plansReleve.cloreSiPourvu(posteId, employeId)) {
             activiteService.enregistrer(
@@ -251,7 +226,7 @@ public class AffectationService {
 
     /**
      * Ce qui empêche, aujourd'hui, de muter l'agent vers ce poste et ce service
-     * (et ce lieu, s'il est donné) à cette date : rien si la mutation est possible.
+     * à cette date : rien si la mutation est possible.
      * Une seule source pour la mutation directe et pour une demande de mutation,
      * de sa création à son application.
      */
@@ -259,7 +234,6 @@ public class AffectationService {
             Integer employeId,
             Integer posteId,
             Integer serviceId,
-            String lieuTravail,
             LocalDate dateEffet
     ) {
         Map<String, Object> actuelle = affectationRepository.findActiveByEmployeId(employeId);
@@ -283,23 +257,9 @@ public class AffectationService {
             return Optional.of("La date d'effet doit être postérieure au début de l'affectation actuelle (le "
                     + debutActuel.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ").");
         }
-        String lieuActuel = employeRepository.findById(employeId)
-                .map(employe -> employe.get("lieu_travail"))
-                .map(Object::toString)
-                .orElse(null);
-        String lieuVise;
-        try {
-            lieuVise = lieuTravail == null || lieuTravail.isBlank()
-                    ? lieuActuel
-                    : villeService.validerVille(lieuTravail, "Le lieu de travail");
-        } catch (IllegalArgumentException villeInconnue) {
-            return Optional.of(villeInconnue.getMessage());
-        }
         if (posteId.equals(toInteger(actuelle.get("poste_id")))
-                && serviceId.equals(toInteger(actuelle.get("service_id")))
-                && equalsNullable(lieuActuel, lieuVise)) {
-            return Optional.of("L'agent occupe déjà ce poste dans ce service"
-                    + (lieuActuel == null ? "" : ", à " + lieuActuel) + " : rien ne changerait.");
+                && serviceId.equals(toInteger(actuelle.get("service_id")))) {
+            return Optional.of("L'agent occupe déjà ce poste dans ce service : rien ne changerait.");
         }
         try {
             // Un poste complet à la date d'effet n'accueille personne de plus (l'agent lui-même
@@ -437,18 +397,6 @@ public class AffectationService {
         return normalized.isEmpty()
                 ? null
                 : normalized;
-    }
-
-    private boolean equalsNullable(
-            String first,
-            String second
-    ) {
-
-        if (first == null) {
-            return second == null;
-        }
-
-        return first.equals(second);
     }
 
     private Integer toInteger(

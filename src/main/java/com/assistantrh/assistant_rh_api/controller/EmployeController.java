@@ -95,7 +95,6 @@ public class EmployeController {
                         request.serviceId(),
                         request.typeEmploiId(),
                         request.categorieId(),
-                        request.lieuTravail(),
                         request.photo(),
                         request.userId(),
                         request.localiteResidenceId(),
@@ -169,12 +168,11 @@ public class EmployeController {
         Map<String, Object> donnees = new java.util.HashMap<>();
         donnees.put("posteId", request.posteId());
         donnees.put("serviceId", request.serviceId());
-        donnees.put("lieuTravail", request.lieuTravail());
         donnees.put("observation", request.observation());
         return ResponseEntity.ok(decisions.decider("MUTATION", id, authenticatedUserId, request.dateEffet(),
                 reference, donnees, () -> {
                     affectationService.modifierAffectation(id, authenticatedUserId, request.posteId(),
-                            request.serviceId(), request.lieuTravail(), decisions.aujourdhui(), reference,
+                            request.serviceId(), decisions.aujourdhui(), reference,
                             request.observation());
                     return Map.of("id", id, "message", "Affectation modifiée avec succès.");
                 }));

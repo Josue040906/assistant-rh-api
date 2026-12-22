@@ -89,6 +89,9 @@ public class DepartService {
         activiteService.enregistrer(acteurId, employeId, "DEPART",
                 "Départ de l'agent (" + code.toLowerCase(Locale.ROOT).replace('_', ' ') + ") le "
                         + dateDepart.format(JOUR) + " — " + reference);
+        utilisateurRepository.fermerCompteDe(employeId).ifPresent(email ->
+                activiteService.enregistrer(acteurId, employeId, "MODIFICATION",
+                        "Fermeture du compte SYGPERS " + email + " : l'agent a quitté l'administration."));
         return Map.of("employeId", employeId, "message", "Départ enregistré.");
     }
 }

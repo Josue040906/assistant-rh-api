@@ -38,7 +38,7 @@ class MessageAgentServiceTests {
     @BeforeEach
     void agent() {
         Map<String, Object> hery = new HashMap<>(Map.of("prenom", "Hery", "nom", "RANDRIAKOTOMANGA", "sexe", "M",
-                "poste", "Juriste", "service", "Service Juridique", "lieu_travail", "Siège administratif",
+                "poste", "Juriste", "service", "Service Juridique",
                 "grade_libelle", "1re classe, 2e échelon", "grade_code", "1C2E", "indice", 720));
         when(employes.findById(1)).thenReturn(Optional.of(hery));
         when(utilisateurs.estAgentSpersActif(5)).thenReturn(true);
@@ -52,7 +52,7 @@ class MessageAgentServiceTests {
         verify(repository).proposer(eq(1), eq("MUTATION"), eq("Votre nouvelle affectation"), corps.capture(),
                 eq("mutation:1:2026-11-20"));
         assertTrue(corps.getValue().startsWith("Bonjour Monsieur Hery RANDRIAKOTOMANGA,"));
-        assertTrue(corps.getValue().contains("à compter du 20/11/2026 : vous occuperez le poste de Juriste au Service Juridique, à Siège administratif."));
+        assertTrue(corps.getValue().contains("à compter du 20/11/2026 : vous occuperez le poste de Juriste au Service Juridique."));
         verify(envoi, never()).envoyer(any(), any(), any(), any());
     }
 

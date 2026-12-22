@@ -28,25 +28,22 @@ class AffectationServiceTests {
     private final PosteService posteService = mock(PosteService.class);
     private final ServiceService serviceService = mock(ServiceService.class);
     private final UtilisateurService utilisateurService = mock(UtilisateurService.class);
-    private final VilleService villeService = mock(VilleService.class);
     private final AffectationService service = new AffectationService(
             affectationRepository,
             employeRepository,
             activiteService,
             posteService,
             serviceService,
-            utilisateurService,
-            villeService
+            utilisateurService
     );
 
     @Test
-    void muteUnAgentDUnAutreServiceEtConserveSonLieuSansNouvelleVille() {
+    void muteUnAgentDansUnAutreService() {
         LocalDate dateEffet = LocalDate.now();
         when(utilisateurService.estAgentSpersActif(7)).thenReturn(true);
         when(employeRepository.verrouillerPourAffectation(9)).thenReturn(true);
         when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of(
-                "matricule", "AG-9",
-                "lieu_travail", "Antananarivo"
+                "matricule", "AG-9"
         )));
         when(serviceService.getServiceById(5L))
                 .thenReturn(Map.of("nom", "Nouveau service"));
@@ -60,11 +57,9 @@ class AffectationServiceTests {
         when(affectationRepository.creer(
                 9, 12, 5, Date.valueOf(dateEffet), null, null
         )).thenReturn(1);
-        when(employeRepository.updateLieuTravail(9, "Antananarivo"))
-                .thenReturn(1);
 
         service.modifierAffectation(
-                9, 7, 12, 5, "  ", dateEffet, null, null
+                9, 7, 12, 5, dateEffet, null, null
         );
 
         verify(employeRepository).verrouillerPourAffectation(9);
@@ -75,11 +70,29 @@ class AffectationServiceTests {
         verify(affectationRepository).creer(
                 9, 12, 5, Date.valueOf(dateEffet), null, null
         );
-        verify(employeRepository).updateLieuTravail(9, "Antananarivo");
         verify(activiteService).enregistrer(
                 eq(7), eq(9), eq("MODIFICATION_AFFECTATION"), any()
         );
-        verify(villeService, never()).validerVille(any(), any());
+    }
+
+    @Test
+    void unAgentQuiQuitteLeServiceDuPersonnelPerdSonCompte() {
+        LocalDate dateEffet = LocalDate.now();
+        when(utilisateurService.estAgentSpersActif(7)).thenReturn(true);
+        when(employeRepository.verrouillerPourAffectation(9)).thenReturn(true);
+        when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of("matricule", "AG-9")));
+        when(serviceService.getServiceById(5L)).thenReturn(Map.of("nom", "Nouveau service"));
+        when(posteService.getPosteById(12L)).thenReturn(Map.of("service_id", 5, "intitule", "Nouveau poste"));
+        when(affectationRepository.findActiveByEmployeId(9)).thenReturn(affectationCourante());
+        when(affectationRepository.fermerAffectation(eq(21), any())).thenReturn(1);
+        when(affectationRepository.creer(9, 12, 5, Date.valueOf(dateEffet), null, null)).thenReturn(1);
+        when(utilisateurService.fermerCompteHorsServiceDuPersonnel(9)).thenReturn(Optional.of("ag9@mef.local"));
+
+        service.modifierAffectation(9, 7, 12, 5, dateEffet, null, null);
+
+        verify(utilisateurService).fermerCompteHorsServiceDuPersonnel(9);
+        verify(activiteService).enregistrer(eq(7), eq(9), eq("MODIFICATION"),
+                eq("Fermeture du compte SYGPERS ag9@mef.local : l'agent AG-9 ne fait plus partie du Service du Personnel."));
     }
 
     @Test
@@ -92,17 +105,15 @@ class AffectationServiceTests {
         when(utilisateurService.estAgentSpersActif(7)).thenReturn(true);
         when(employeRepository.verrouillerPourAffectation(9)).thenReturn(true);
         when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of(
-                "matricule", "AG-9",
-                "lieu_travail", "Antananarivo"
+                "matricule", "AG-9"
         )));
         when(serviceService.getServiceById(5L)).thenReturn(Map.of("nom", "Nouveau service"));
         when(posteService.getPosteById(12L)).thenReturn(Map.of("service_id", 5, "intitule", "Nouveau poste"));
         when(affectationRepository.findActiveByEmployeId(9)).thenReturn(affectationCourante());
         when(affectationRepository.fermerAffectation(eq(21), any())).thenReturn(1);
         when(affectationRepository.creer(9, 12, 5, Date.valueOf(dateEffet), null, null)).thenReturn(1);
-        when(employeRepository.updateLieuTravail(9, "Antananarivo")).thenReturn(1);
 
-        service.modifierAffectation(9, 7, 12, 5, "  ", dateEffet, null, null);
+        service.modifierAffectation(9, 7, 12, 5, dateEffet, null, null);
 
         verify(plans).cloreSiPourvu(12, 9);
         verify(activiteService).enregistrer(eq(7), eq(9), eq("VALIDATION"),
@@ -116,7 +127,7 @@ class AffectationServiceTests {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.modifierAffectation(
-                        9, 7, 12, 5, null, LocalDate.now(), null, null
+                        9, 7, 12, 5, LocalDate.now(), null, null
                 )
         );
 
@@ -128,8 +139,7 @@ class AffectationServiceTests {
         when(utilisateurService.estAgentSpersActif(7)).thenReturn(true);
         when(employeRepository.verrouillerPourAffectation(9)).thenReturn(true);
         when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of(
-                "matricule", "AG-9",
-                "lieu_travail", "Antananarivo"
+                "matricule", "AG-9"
         )));
         when(serviceService.getServiceById(5L))
                 .thenReturn(Map.of("nom", "Nouveau service"));
@@ -139,7 +149,7 @@ class AffectationServiceTests {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.modifierAffectation(
-                        9, 7, 12, 5, null, LocalDate.now(), null, null
+                        9, 7, 12, 5, LocalDate.now(), null, null
                 )
         );
 
@@ -153,7 +163,7 @@ class AffectationServiceTests {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.modifierAffectation(
-                        9, 7, 12, 5, null, LocalDate.now().plusDays(1), null, null
+                        9, 7, 12, 5, LocalDate.now().plusDays(1), null, null
                 )
         );
 
@@ -164,11 +174,10 @@ class AffectationServiceTests {
     void uneMutationQuiNeChangeRienEstEmpecheeAvecSaRaison() {
         when(affectationRepository.findActiveByEmployeId(9)).thenReturn(affectationCourante());
         when(posteService.getPosteById(3L)).thenReturn(Map.of("service_id", 2));
-        when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of("lieu_travail", "Antananarivo")));
 
         org.junit.jupiter.api.Assertions.assertEquals(
-                Optional.of("L'agent occupe déjà ce poste dans ce service, à Antananarivo : rien ne changerait."),
-                service.empechementMutation(9, 3, 2, null, LocalDate.now()));
+                Optional.of("L'agent occupe déjà ce poste dans ce service : rien ne changerait."),
+                service.empechementMutation(9, 3, 2, LocalDate.now()));
     }
 
     @Test
@@ -180,17 +189,16 @@ class AffectationServiceTests {
 
         org.junit.jupiter.api.Assertions.assertEquals(
                 Optional.of("La date d'effet doit être postérieure au début de l'affectation actuelle (le 17/11/2026)."),
-                service.empechementMutation(9, 12, 5, null, LocalDate.of(2026, 11, 17)));
+                service.empechementMutation(9, 12, 5, LocalDate.of(2026, 11, 17)));
     }
 
     @Test
     void uneMutationVersUnAutrePosteEstPossible() {
         when(affectationRepository.findActiveByEmployeId(9)).thenReturn(affectationCourante());
         when(posteService.getPosteById(12L)).thenReturn(Map.of("service_id", 5));
-        when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of("lieu_travail", "Antananarivo")));
 
         org.junit.jupiter.api.Assertions.assertEquals(Optional.empty(),
-                service.empechementMutation(9, 12, 5, null, LocalDate.now()));
+                service.empechementMutation(9, 12, 5, LocalDate.now()));
     }
 
     private Map<String, Object> affectationCourante() {

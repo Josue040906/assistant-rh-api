@@ -49,7 +49,6 @@ public class DocumentRhService {
             "directionSouhaiteeId",
             "serviceSouhaiteId",
             "posteSouhaiteId",
-            "lieuTravailSouhaite",
             "dateEffetSouhaitee",
             "motif"
     );
@@ -66,7 +65,6 @@ public class DocumentRhService {
     private final com.assistantrh.assistant_rh_api.pdf.DemandeTitularisationPdfTemplate demandeTitularisationPdfTemplate;
     private final TitularisationService titularisationService;
     private final PdfDocumentStorage pdfDocumentStorage;
-    private final VilleService villeService;
     private final DemandeApplicabiliteService applicabilite;
 
     public DocumentRhService(
@@ -80,7 +78,6 @@ public class DocumentRhService {
             DemandeRetraitePdfTemplate demandeRetraitePdfTemplate,
             DemandeMutationPdfTemplate demandeMutationPdfTemplate,
             PdfDocumentStorage pdfDocumentStorage,
-            VilleService villeService,
             com.assistantrh.assistant_rh_api.pdf.DemandeTitularisationPdfTemplate demandeTitularisationPdfTemplate,
             TitularisationService titularisationService,
             DemandeApplicabiliteService applicabilite
@@ -98,7 +95,6 @@ public class DocumentRhService {
         this.demandeRetraitePdfTemplate = demandeRetraitePdfTemplate;
         this.demandeMutationPdfTemplate = demandeMutationPdfTemplate;
         this.pdfDocumentStorage = pdfDocumentStorage;
-        this.villeService = villeService;
     }
 
     private ReclassementService reclassementService;
@@ -364,7 +360,6 @@ public class DocumentRhService {
             "motif", "Motif",
             "dateDepartSouhaitee", "Départ souhaité",
             "observation", "Observation",
-            "lieuTravailSouhaite", "Lieu de travail souhaité",
             "dateEffetSouhaitee", "Effet souhaité",
             "situationActuelle", "Situation actuelle",
             "situationDemandee", "Situation demandée",
@@ -718,15 +713,9 @@ public class DocumentRhService {
                 donnees,
                 "posteSouhaiteId"
         );
-        String lieuTravail = villeService.validerVille(
-                lireLieuTravailMutation(donnees),
-                "Le lieu de travail souhaité"
-        );
-        if (directionId == null && serviceId == null
-                && posteId == null && lieuTravail == null) {
-            throw new IllegalArgumentException(
-                    "Indiquez au moins un élément de la situation souhaitée."
-            );
+        // Une affectation, c'est un poste : sans lui, la demande ne pourrait jamais s'appliquer.
+        if (posteId == null) {
+            throw new IllegalArgumentException("Choisissez le poste souhaité.");
         }
 
         Map<String, Object> direction = directionId == null
@@ -786,7 +775,6 @@ public class DocumentRhService {
                 "poste",
                 poste == null ? null : poste.get("intitule")
         );
-        situationDemandee.put("lieuTravail", lieuTravail);
 
         AgentDocumentInfo agent = agentDocumentRepository
                 .findDocumentInfoById(employeId)
@@ -801,7 +789,6 @@ public class DocumentRhService {
         situationActuelle.put("division", agent.division());
         situationActuelle.put("posteId", agent.posteId());
         situationActuelle.put("poste", agent.poste());
-        situationActuelle.put("lieuTravail", agent.lieuTravail());
 
         String dateEffet = lireDateEffetMutation(donnees);
         resultat.clear();
@@ -827,25 +814,6 @@ public class DocumentRhService {
             );
         }
         return nombre.longValue();
-    }
-
-    private String lireLieuTravailMutation(Map<String, Object> donnees) {
-        Object valeur = donnees.get("lieuTravailSouhaite");
-        if (valeur == null) {
-            return null;
-        }
-        if (!(valeur instanceof String lieu)) {
-            throw new IllegalArgumentException(
-                    "Le lieu de travail souhaité doit être une chaîne de caractères."
-            );
-        }
-        String lieuNormalise = lieu.trim();
-        if (lieuNormalise.length() > 255) {
-            throw new IllegalArgumentException(
-                    "Le lieu de travail souhaité ne peut pas dépasser 255 caractères."
-            );
-        }
-        return lieuNormalise.isEmpty() ? null : lieuNormalise;
     }
 
     private String lireDateEffetMutation(Map<String, Object> donnees) {

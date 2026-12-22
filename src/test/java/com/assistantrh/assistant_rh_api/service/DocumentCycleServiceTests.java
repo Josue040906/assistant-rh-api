@@ -231,14 +231,14 @@ class DocumentCycleServiceTests {
 
     @Test
     void uneMutationAppliqueeVaVersLaCibleDeLaDemande() {
-        Map<String, Object> donnees = Map.of("situationDemandee", Map.of("lieuTravail", "Toamasina"));
+        Map<String, Object> donnees = Map.of("situationDemandee", Map.of("posteId", 3, "serviceId", 2));
         demande("MUTATION", 5, hier, donnees);
         when(applicabilite.cibleMutation(42, donnees))
-                .thenReturn(new DemandeApplicabiliteService.CibleMutation(3, 2, "Toamasina"));
+                .thenReturn(new DemandeApplicabiliteService.CibleMutation(3, 2));
 
         service.appliquerDocument(9L, 5);
 
-        verify(affectation).modifierAffectation(42, 5, 3, 2, "Toamasina", hier,
+        verify(affectation).modifierAffectation(42, 5, 3, 2, hier,
                 REFERENCE, REFERENCE);
     }
 

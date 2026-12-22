@@ -80,7 +80,7 @@ class ReclassementServiceTests {
         );
         verify(activiteService).enregistrer(
                 eq(4), eq(9), eq("MODIFICATION"),
-                contains("diplôme agent #18")
+                contains("selon le diplôme Niveau 7 : catégorie III vers II")
         );
     }
 

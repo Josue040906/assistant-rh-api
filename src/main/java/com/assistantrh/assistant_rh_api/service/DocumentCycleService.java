@@ -302,7 +302,7 @@ public class DocumentCycleService {
             case "MUTATION" -> {
                 DemandeApplicabiliteService.CibleMutation cible = applicabilite.cibleMutation(employeId, donnees);
                 affectationService.modifierAffectation(employeId, acteurId, cible.posteId(), cible.serviceId(),
-                        cible.lieuTravail(), effet, reference, reference);
+                        effet, reference, reference);
             }
             case "RETRAITE" -> retraiteService.prendreRetraite(employeId, acteurId, effet, reference);
             case "CONGE" -> {

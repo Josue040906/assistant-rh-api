@@ -214,7 +214,7 @@ public class DecisionProgrammeeService {
             case "MUTATION" -> donnees.get("posteId") == null || donnees.get("serviceId") == null
                     ? Optional.of("Choisissez le service et le poste de la nouvelle affectation.")
                     : affectationService.empechementMutation(employeId, entier(donnees.get("posteId")),
-                            entier(donnees.get("serviceId")), texte(donnees.get("lieuTravail")), effet);
+                            entier(donnees.get("serviceId")), effet);
             case "RETRAITE" -> documentRhRepository.dateRetraitePossible(employeId)
                     .map(possible -> effet.isBefore(possible)
                             ? "La durée de service exigée sera atteinte le " + possible.format(JOUR)
@@ -521,7 +521,7 @@ public class DecisionProgrammeeService {
             case "RECLASSEMENT" -> reclassementService.confirmer(employeId, acteurId, effet, reference);
             case "MUTATION" -> affectationService.modifierAffectation(employeId, acteurId,
                     entier(donnees.get("posteId")), entier(donnees.get("serviceId")),
-                    texte(donnees.get("lieuTravail")), effet, reference, texte(donnees.get("observation")));
+                    effet, reference, texte(donnees.get("observation")));
             case "RETRAITE" -> retraiteService.prendreRetraite(employeId, acteurId, effet, reference);
             case "DEPART" -> departService.enregistrerDecision(employeId, acteurId, effet,
                     texte(donnees.get("motif")), reference, texte(donnees.get("observation")));

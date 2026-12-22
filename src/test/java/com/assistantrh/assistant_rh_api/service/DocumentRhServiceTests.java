@@ -14,7 +14,6 @@ import com.assistantrh.assistant_rh_api.pdf.PdfDocumentGenerator;
 import com.assistantrh.assistant_rh_api.pdf.PdfDocumentStorage;
 import com.assistantrh.assistant_rh_api.repository.AgentDocumentRepository;
 import com.assistantrh.assistant_rh_api.repository.DocumentRhRepository;
-import com.assistantrh.assistant_rh_api.repository.VilleRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -56,7 +55,6 @@ class DocumentRhServiceTests {
             mock(DemandeMutationPdfTemplate.class);
     private final PdfDocumentStorage pdfDocumentStorage =
             mock(PdfDocumentStorage.class);
-    private final VilleRepository villeRepository = mock(VilleRepository.class);
     private final DemandeApplicabiliteService applicabilite = mock(DemandeApplicabiliteService.class);
     private final DocumentRhService service = new DocumentRhService(
             documentRhRepository,
@@ -69,7 +67,6 @@ class DocumentRhServiceTests {
             demandeRetraitePdfTemplate,
             demandeMutationPdfTemplate,
             pdfDocumentStorage,
-            new VilleService(villeRepository),
             mock(com.assistantrh.assistant_rh_api.pdf.DemandeTitularisationPdfTemplate.class),
             mock(TitularisationService.class),
             applicabilite
@@ -156,8 +153,6 @@ class DocumentRhServiceTests {
 
     @Test
     void creeUneDemandeMutationAvecSnapshotsEtReferencesValides() {
-        when(villeRepository.findName("Toamasina"))
-                .thenReturn(Optional.of("Toamasina"));
         TypeDocument type = new TypeDocument(
                 9,
                 "MUTATION",
@@ -177,8 +172,7 @@ class DocumentRhServiceTests {
                 null,
                 null,
                 null,
-                null,
-                "Antananarivo"
+                null
         );
         when(documentRhRepository.findTypeDocumentById(9))
                 .thenReturn(Optional.of(type));
@@ -215,7 +209,6 @@ class DocumentRhServiceTests {
                         "directionSouhaiteeId", 2,
                         "serviceSouhaiteId", 5,
                         "posteSouhaiteId", 8,
-                        "lieuTravailSouhaite", "Toamasina",
                         "dateEffetSouhaitee", LocalDate.now().toString(),
                         "motif", "Rapprochement familial"
                 )
@@ -266,30 +259,15 @@ class DocumentRhServiceTests {
     }
 
     @Test
-    void accepteUneMutationDeLieuSansModifierLesDonneesDeSituationActuelle() {
+    void refuseUneMutationSansPoste() {
         preparerMutation();
-        when(villeRepository.findName("Fianarantsoa"))
-                .thenReturn(Optional.of("Fianarantsoa"));
 
-        Document document = service.creerDocumentMetier(
-                9,
-                42,
-                "Chef du personnel",
-                Map.of(
-                        "lieuTravailSouhaite", "Fianarantsoa",
-                        "motif", "Rapprochement familial", "dateEffetSouhaitee", LocalDate.now().plusMonths(1).toString()
-                )
-        );
-
-        Map<?, ?> situationDemandee =
-                (Map<?, ?>) document.donnees().get("situationDemandee");
-        Map<?, ?> situationActuelle =
-                (Map<?, ?>) document.donnees().get("situationActuelle");
-        assertEquals("Fianarantsoa", situationDemandee.get("lieuTravail"));
-        assertEquals("Service actuel", situationActuelle.get("service"));
-        assertEquals("Lieu actuel", situationActuelle.get("lieuTravail"));
-        assertEquals(LocalDate.now().plusMonths(1), document.dateEffet());
-        verify(documentRhRepository).insertDocument(any(Document.class));
+        assertEquals("Choisissez le poste souhaité.", assertThrows(IllegalArgumentException.class,
+                () -> service.creerDocumentMetier(9, 42, "Chef du personnel", Map.of(
+                        "serviceSouhaiteId", 5,
+                        "motif", "Rapprochement familial",
+                        "dateEffetSouhaitee", LocalDate.now().plusMonths(1).toString()))).getMessage());
+        verify(documentRhRepository, never()).insertDocument(any(Document.class));
     }
 
     @Test
@@ -330,8 +308,8 @@ class DocumentRhServiceTests {
                         )
                 )
         );
-        assertEquals("Précisez le poste dans le nouveau service : une affectation exige un poste.",
-                sansPoste.getMessage());
+        // Sans poste, la demande est refusée avant même la vérification d'applicabilité.
+        assertEquals("Choisissez le poste souhaité.", sansPoste.getMessage());
         Document demandePoste = service.creerDocumentMetier(
                 9,
                 42,
@@ -354,8 +332,6 @@ class DocumentRhServiceTests {
     @Test
     void refuseUneDateMutationInvalideEtUneReferenceDeDestinationInexistante() {
         preparerMutation();
-        when(villeRepository.findName("Fianarantsoa"))
-                .thenReturn(Optional.of("Fianarantsoa"));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -364,7 +340,7 @@ class DocumentRhServiceTests {
                         42,
                         "Chef du personnel",
                         Map.of(
-                                "lieuTravailSouhaite", "Fianarantsoa",
+                                "posteSouhaiteId", 8,
                                 "dateEffetSouhaitee", "31/12/2027",
                                 "motif", "Demande"
                         )
@@ -814,8 +790,6 @@ class DocumentRhServiceTests {
     @Test
     void uneMutationPeutViserUneDateDEffetFuture() {
         preparerMutation();
-        when(villeRepository.findName("Fianarantsoa"))
-                .thenReturn(Optional.of("Fianarantsoa"));
         String dateEffet = LocalDate.now().plusMonths(3).toString();
 
         Document document = service.creerDocumentMetier(
@@ -823,7 +797,7 @@ class DocumentRhServiceTests {
                 42,
                 "Chef du personnel",
                 Map.of(
-                        "lieuTravailSouhaite", "Fianarantsoa",
+                        "posteSouhaiteId", 8,
                         "dateEffetSouhaitee", dateEffet,
                         "motif", "Rapprochement familial"
                 )
@@ -1079,11 +1053,10 @@ class DocumentRhServiceTests {
     @Test
     void uneMutationNePeutPasPrendreEffetDansLePasse() {
         preparerMutation();
-        when(villeRepository.findName("Fianarantsoa")).thenReturn(Optional.of("Fianarantsoa"));
 
         IllegalArgumentException refus = assertThrows(IllegalArgumentException.class,
                 () -> service.creerDocumentMetier(9, 42, "Chef du personnel", Map.of(
-                        "lieuTravailSouhaite", "Fianarantsoa", "motif", "Rapprochement",
+                        "posteSouhaiteId", 8, "motif", "Rapprochement",
                         "dateEffetSouhaitee", LocalDate.now().minusDays(1).toString())));
         assertEquals("La date d'effet de la mutation ne peut pas être passée.", refus.getMessage());
     }
@@ -1141,8 +1114,16 @@ class DocumentRhServiceTests {
                         null,
                         null,
                         null,
-                        null,
-                        "Lieu actuel"
+                        null
+                )));
+        when(documentRhRepository.findMutationPoste(8L))
+                .thenReturn(Optional.of(Map.of(
+                        "id", 8,
+                        "intitule", "Poste cible",
+                        "service_id", 5,
+                        "service", "Service cible",
+                        "direction_id", 2,
+                        "direction", "Direction cible"
                 )));
         when(documentRhRepository.dernierNumeroDeLAnnee(org.mockito.ArgumentMatchers.anyInt())).thenReturn(0L);
         when(documentRhRepository.insertDocument(any(Document.class)))

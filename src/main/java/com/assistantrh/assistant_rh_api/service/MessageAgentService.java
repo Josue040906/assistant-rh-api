@@ -55,7 +55,7 @@ public class MessageAgentService {
                 "Votre nouvelle affectation",
                 salutation(agent) + "Votre affectation change à compter du " + jour(effet) + " : vous occuperez le poste de "
                         + texte(agent.get("poste")) + " au " + texte(agent.get("service"))
-                        + lieu(agent) + "." + SIGNATURE,
+                        + "." + SIGNATURE,
                 "mutation:" + employeId + ":" + effet)));
     }
 
@@ -305,11 +305,6 @@ public class MessageAgentService {
 
     private static String indice(Map<String, Object> agent) {
         return agent.get("indice") == null ? "" : ", indice " + agent.get("indice");
-    }
-
-    private static String lieu(Map<String, Object> agent) {
-        String lieu = texte(agent.get("lieu_travail"));
-        return lieu.isEmpty() ? "" : ", à " + lieu;
     }
 
     private static String obligatoire(String valeur, int longueurMax, String libelle) {

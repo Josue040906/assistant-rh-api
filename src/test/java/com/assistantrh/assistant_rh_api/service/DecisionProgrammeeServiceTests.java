@@ -198,7 +198,7 @@ class DecisionProgrammeeServiceTests {
 
         org.mockito.InOrder ordre = org.mockito.Mockito.inOrder(retraiteService, affectations);
         ordre.verify(retraiteService).prendreRetraite(42, 5, aujourdhui, "Décision signée par X");
-        ordre.verify(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+        ordre.verify(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), eq(aujourdhui), any(), any());
     }
 
     @Test
@@ -211,7 +211,7 @@ class DecisionProgrammeeServiceTests {
         when(repository.cloturer(org.mockito.ArgumentMatchers.anyLong(), eq("APPLIQUEE"), isNull(), isNull())).thenReturn(true);
         org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » est complet (1/1)."))
                 .doNothing()
-                .when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+                .when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), eq(aujourdhui), any(), any());
 
         assertEquals(2, service.appliquerEcheances(aujourdhui));
 
@@ -225,7 +225,7 @@ class DecisionProgrammeeServiceTests {
                 echeance(1L, "MUTATION", 43, Map.of("posteId", 3, "serviceId", 2))));
         when(repository.demandesAEcheance(aujourdhui)).thenReturn(List.of());
         org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » est complet (1/1)."))
-                .when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+                .when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), eq(aujourdhui), any(), any());
 
         assertEquals(0, service.appliquerEcheances(aujourdhui));
 
@@ -263,7 +263,7 @@ class DecisionProgrammeeServiceTests {
         org.mockito.Mockito.doAnswer(invocation -> {
             if (!ouvert.get()) throw new IllegalArgumentException("Le poste « Comptable » est complet (1/1).");
             return null;
-        }).when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), isNull(), eq(aujourdhui), any(), any());
+        }).when(affectations).modifierAffectation(eq(43), eq(5), eq(3), eq(2), eq(aujourdhui), any(), any());
         org.mockito.Mockito.doAnswer(invocation -> {
             if (!ouvert.get()) throw new IllegalArgumentException("Le poste « Caissier » est complet (1/1).");
             return null;
@@ -286,7 +286,7 @@ class DecisionProgrammeeServiceTests {
         when(affectations.posteActuel(43)).thenReturn(4);
         when(affectations.posteActuel(44)).thenReturn(3);
         org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » est complet (1/1)."))
-                .when(affectations).modifierAffectation(anyInt(), anyInt(), anyInt(), anyInt(), any(), any(), any(), any());
+                .when(affectations).modifierAffectation(anyInt(), anyInt(), anyInt(), anyInt(), any(), any(), any());
         org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste « Comptable » compterait 2 titulaires pour 1 place."))
                 .when(affectations).appliquerEchange(any(), any(), any());
 

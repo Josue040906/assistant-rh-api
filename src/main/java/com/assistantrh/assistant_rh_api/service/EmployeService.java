@@ -113,7 +113,6 @@ public class EmployeService {
             Integer serviceId,
             Integer typeEmploiId,
             Integer categorieId,
-            String lieuTravail,
             String photo,
             Integer userId,
             Long localiteResidenceId,
@@ -153,11 +152,6 @@ public class EmployeService {
                 "Le lieu de naissance",
                 150
         );
-        String lieuTravailNormalise = validerTexteOptionnel(
-                villeService.validerVille(lieuTravail, "Le lieu de travail"),
-                "Le lieu de travail",
-                255
-        );
         Date sqlDateNaissance =
                 convertirDate(dateNaissance);
 
@@ -178,7 +172,6 @@ public class EmployeService {
                         sqlDateEmbauche,
                         typeEmploiId,
                         categorieId,
-                        lieuTravailNormalise,
                         normaliserTexte(photo),
                         userId,
                         localiteResidenceId

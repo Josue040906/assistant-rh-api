@@ -30,8 +30,7 @@ class DemandeMutationPdfTemplateTests {
                 null,
                 null,
                 null,
-                null,
-                "Antananarivo"
+                null
         );
         Document document = new Document(
                 15,
@@ -51,15 +50,13 @@ class DemandeMutationPdfTemplateTests {
                         Map.of(
                                 "direction", "Direction au dépôt",
                                 "service", "Service au dépôt",
-                                "poste", "Poste au dépôt",
-                                "lieuTravail", "Lieu au dépôt"
+                                "poste", "Poste au dépôt"
                         ),
                         "situationDemandee",
                         Map.of(
                                 "direction", "Direction cible",
                                 "service", "Service cible",
-                                "poste", "Poste cible",
-                                "lieuTravail", "Toamasina"
+                                "poste", "Poste cible"
                         ),
                         "dateEffetSouhaitee",
                         "2027-02-01",
@@ -77,9 +74,8 @@ class DemandeMutationPdfTemplateTests {
                 field -> field.label().equals("Service actuel")
                         && field.value().equals("Service au dépôt")
         ));
-        assertTrue(content.champs().stream().anyMatch(
-                field -> field.label().equals("Lieu de travail souhaité")
-                        && field.value().equals("Toamasina")
+        assertTrue(content.champs().stream().noneMatch(
+                field -> field.label().startsWith("Lieu de travail")
         ));
 
         byte[] pdf = new PdfDocumentGenerator().generer(content);
@@ -90,7 +86,7 @@ class DemandeMutationPdfTemplateTests {
             assertTrue(textePdf.contains("Jean Rakoto"));
             assertTrue(textePdf.contains("Service actuel"));
             assertTrue(textePdf.contains("Service cible"));
-            assertTrue(textePdf.contains("Toamasina"));
+            assertTrue(textePdf.contains("Poste cible"));
             assertTrue(textePdf.contains("Rapprochement familial"));
             assertTrue(textePdf.contains("01/02/2027"));
         } finally {

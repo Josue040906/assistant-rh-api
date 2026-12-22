@@ -59,10 +59,10 @@ BEGIN
         END;
 
         INSERT INTO employe (matricule, nom, prenom, sexe, adresse, cin, telephone, date_naissance,
-                             lieu_naissance, date_embauche, type_emploi_id, categorie_id, lieu_travail)
+                             lieu_naissance, date_embauche, type_emploi_id, categorie_id)
         VALUES (a[1], a[2], a[3], a[4], 'Antananarivo', '2010' || LPAD((880100 + n)::text, 8, '0'),
                 '03419' || LPAD(n::text, 5, '0'), a[5]::date, 'Antananarivo', v_embauche,
-                v_type, v_categorie, 'Siège administratif')
+                v_type, v_categorie)
         RETURNING id INTO v_employe;
 
         -- Le diplôme qui fixe la catégorie : une combinaison niveau/domaine/établissement déjà connue.

@@ -15,7 +15,6 @@ public record AgentDocumentInfo(
         String classe,
         Integer echelon,
         LocalDate dateEmbauche,
-        String lieuTravail,
         Integer directionId,
         Integer serviceId,
         Integer posteId,
@@ -25,75 +24,19 @@ public record AgentDocumentInfo(
     public AgentDocumentInfo(
             String nom, String prenom, String matricule, String service, String direction, String poste,
             String categorie, String corps, String classe, Integer echelon, LocalDate dateEmbauche,
-            String lieuTravail, Integer directionId, Integer serviceId, Integer posteId
+            Integer directionId, Integer serviceId, Integer posteId
     ) {
         this(nom, prenom, matricule, service, direction, poste, categorie, corps, classe, echelon,
-                dateEmbauche, lieuTravail, directionId, serviceId, posteId, null);
+                dateEmbauche, directionId, serviceId, posteId, null);
     }
 
+    /** Sans l'organisation (identifiants) : pour les gabarits et les tests. */
     public AgentDocumentInfo(
-            String nom,
-            String prenom,
-            String matricule,
-            String service,
-            String direction,
-            String poste,
-            String categorie,
-            String corps,
-            String classe,
-            Integer echelon,
-            LocalDate dateEmbauche
+            String nom, String prenom, String matricule, String service, String direction, String poste,
+            String categorie, String corps, String classe, Integer echelon, LocalDate dateEmbauche
     ) {
-        this(
-                nom,
-                prenom,
-                matricule,
-                service,
-                direction,
-                poste,
-                categorie,
-                corps,
-                classe,
-                echelon,
-                dateEmbauche,
-                null,
-                null,
-                null,
-                null
-        );
-    }
-
-    public AgentDocumentInfo(
-            String nom,
-            String prenom,
-            String matricule,
-            String service,
-            String direction,
-            String poste,
-            String categorie,
-            String corps,
-            String classe,
-            Integer echelon,
-            LocalDate dateEmbauche,
-            String lieuTravail
-    ) {
-        this(
-                nom,
-                prenom,
-                matricule,
-                service,
-                direction,
-                poste,
-                categorie,
-                corps,
-                classe,
-                echelon,
-                dateEmbauche,
-                lieuTravail,
-                null,
-                null,
-                null
-        );
+        this(nom, prenom, matricule, service, direction, poste, categorie, corps, classe, echelon,
+                dateEmbauche, null, null, null, null);
     }
 
     public AgentDocumentInfo {

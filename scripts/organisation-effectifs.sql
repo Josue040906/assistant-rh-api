@@ -67,11 +67,11 @@ BEGIN
     SELECT categorie_id INTO v_cat FROM niveau_diplome WHERE id = v_niveau;
 
     INSERT INTO employe (matricule, nom, prenom, sexe, adresse, cin, telephone, date_naissance,
-                         lieu_naissance, date_embauche, type_emploi_id, categorie_id, lieu_travail)
+                         lieu_naissance, date_embauche, type_emploi_id, categorie_id)
     VALUES ('MEF-AG-' || LPAD(i::text, 3, '0'), pg_temp.nom(i), pg_temp.prenom(i, v_sexe), v_sexe, 'Antananarivo',
             '1019' || LPAD((9000 + i)::text, 8, '0'), '03322' || LPAD(i::text, 5, '0'),
             (embauche - make_interval(years => 22 + i % 9, days => i % 200))::date, 'Antananarivo', embauche,
-            (SELECT id FROM type_emploi WHERE nom = p_type), v_cat, 'Siège administratif')
+            (SELECT id FROM type_emploi WHERE nom = p_type), v_cat)
     RETURNING id INTO v_id;
 
     SELECT domaine_id, etablissement_id INTO v_dom, v_etab

@@ -21,7 +21,6 @@ public record EmployeCreateRequest(
         Integer typeEmploiId,
         Integer categorieId,
 
-        String lieuTravail,
         String photo,
 
         Integer userId,

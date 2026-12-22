@@ -324,7 +324,7 @@ class EmployeServiceTests {
                 () -> service.creerEmploye(
                         3, "AG-1", "Nom", null, null, null, "123456789012",
                         null, naissance, null, LocalDate.now().plusDays(1),
-                        1, 1, null, null, null, null, null, null, null
+                        1, 1, null, null, null, null, null, null
                 )
         );
         verify(notificationRepository, never())
@@ -335,7 +335,7 @@ class EmployeServiceTests {
                 () -> service.creerEmploye(
                         3, "AG-1", "Nom", null, null, null, "123456789012",
                         null, naissance, null, naissance.plusYears(17),
-                        1, 1, null, null, null, null, null, null, null
+                        1, 1, null, null, null, null, null, null
                 )
         );
 
@@ -363,7 +363,6 @@ class EmployeServiceTests {
                 org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.isNull(),
-                org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.isNull()
         )).thenReturn(42);
         when(affectationRepository.creer(
@@ -379,7 +378,7 @@ class EmployeServiceTests {
         service.creerEmploye(
                 3, "AG-42", "Nom Agent", null, null, null, null,
                 null, dateNaissance, null, dateNaissance.plusYears(20),
-                1, 1, null, null, null, null, null, null, null
+                1, 1, null, null, null, null, null, null
         );
 
         verify(notificationRepository).notifierNouvelAgent(42, 3);
@@ -395,12 +394,12 @@ class EmployeServiceTests {
                 "Choisissez le grade de départ de l'agent dans le parcours de son type d'emploi.",
                 assertThrows(IllegalArgumentException.class, () -> service.creerEmploye(
                         3, "AG-1", "Nom", null, null, null, "123456789012", null, naissance, null,
-                        naissance.plusYears(20), 1, 1, 2, 3, null, null, null, null, null)).getMessage());
+                        naissance.plusYears(20), 1, 1, 2, 3, null, null, null, null)).getMessage());
         org.junit.jupiter.api.Assertions.assertEquals(
                 "Le grade 3C1E n'appartient pas au parcours de ce type d'emploi.",
                 assertThrows(IllegalArgumentException.class, () -> service.creerEmploye(
                         3, "AG-1", "Nom", null, null, null, "123456789012", null, naissance, null,
-                        naissance.plusYears(20), 1, 1, 2, 3, null, null, null, null, 13)).getMessage());
+                        naissance.plusYears(20), 1, 1, 2, 3, null, null, null, 13)).getMessage());
         // Seule la lecture de l'âge minimum a lieu : aucun agent n'est créé.
         org.mockito.Mockito.verify(employeRepository, org.mockito.Mockito.atMost(2))
                 .ageMinimumEmbauche(org.mockito.ArgumentMatchers.any());

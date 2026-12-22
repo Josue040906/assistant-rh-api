@@ -6,7 +6,6 @@ public record AffectationUpdateRequest(
         Integer acteurId,
         Integer posteId,
         Integer serviceId,
-        String lieuTravail,
         LocalDate dateEffet,
         String signataire,
         String observation

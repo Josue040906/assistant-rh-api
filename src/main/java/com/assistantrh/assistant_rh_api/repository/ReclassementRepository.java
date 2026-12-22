@@ -14,16 +14,19 @@ public class ReclassementRepository {
     public int enregistrer(Integer employeId, Integer activiteId, Integer diplomeId,
             Integer historiqueAvantId, Integer historiqueApresId,
             Integer categorieAvantId, Integer categorieApresId,
-            Integer corpsAvantId, Integer corpsApresId, Date dateEffet) {
+            Integer corpsAvantId, Integer corpsApresId, Date dateEffet,
+            Integer echelonAvantId, Integer echelonApresId) {
         return jdbcTemplate.update("""
             INSERT INTO reclassement (
                 employe_id, id_activite, employe_diplome_id,
                 historique_avant_id, historique_apres_id,
                 categorie_avant_id, categorie_apres_id,
-                corps_avant_id, corps_apres_id, date_effet
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                corps_avant_id, corps_apres_id, date_effet,
+                echelon_avant_id, echelon_apres_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, employeId, activiteId, diplomeId, historiqueAvantId, historiqueApresId,
-                categorieAvantId, categorieApresId, corpsAvantId, corpsApresId, dateEffet);
+                categorieAvantId, categorieApresId, corpsAvantId, corpsApresId, dateEffet,
+                echelonAvantId, echelonApresId);
     }
 
     public List<Map<String, Object>> historiqueEmploye(Integer employeId) {
@@ -34,11 +37,17 @@ public class ReclassementRepository {
                    r.categorie_apres_id, cp.code AS categorie_apres,
                    r.corps_avant_id, r.corps_apres_id,
                    r.date_effet, r.date_creation,
-                   a.acteur_id, a.description AS activite_description, a.date_heure
+                   a.acteur_id, a.description AS activite_description, a.date_heure,
+                   nd.libelle AS diplome, ed.date_obtention AS diplome_date,
+                   eav.code AS grade_avant, eap.code AS grade_apres
             FROM reclassement r
             JOIN activite a ON a.id = r.id_activite
             LEFT JOIN categorie ca ON ca.id = r.categorie_avant_id
             LEFT JOIN categorie cp ON cp.id = r.categorie_apres_id
+            LEFT JOIN employe_diplome ed ON ed.id = r.employe_diplome_id
+            LEFT JOIN niveau_diplome nd ON nd.id = ed.niveau_id
+            LEFT JOIN echelon eav ON eav.id = r.echelon_avant_id
+            LEFT JOIN echelon eap ON eap.id = r.echelon_apres_id
             WHERE r.employe_id = ?
             ORDER BY r.date_effet DESC, r.id DESC
             """, employeId);

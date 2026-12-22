@@ -218,7 +218,11 @@ public class ReclassementService {
                     convertirEnInteger(etat.diplome().get("employe_diplome_id")),
                     historiqueAvantId, historiqueApresId,
                     etat.categorieActuelleId(), etat.categorieCibleId(),
-                    etat.corpsActuelId(), etat.corpsCibleId(), Date.valueOf(effet)
+                    etat.corpsActuelId(), etat.corpsCibleId(), Date.valueOf(effet),
+                    // Le grade d'avant et d'après, gardés ici : la période de carrière peut être
+                    // modifiée sur place (même date d'effet) et ne le dirait plus.
+                    etat.situation() == null ? null : convertirEnInteger(etat.situation().get("echelon_id")),
+                    etat.echelonCibleId()
             );
             if (inserted != 1) {
                 throw erreur("RECLASSEMENT_HISTORY_WRITE_FAILED",
@@ -438,29 +442,21 @@ public class ReclassementService {
         return result;
     }
 
+    /**
+     * Le texte du journal : court et lisible (« Reclassement de l'agent SPERS-004
+     * selon le diplôme Licence : catégorie IV vers V, grade 1C1E vers 2C2E, à
+     * compter du 22/12/2026. »). Le détail reste dans la table reclassement.
+     */
     private String construireDescriptionAudit(EtatReclassement etat, LocalDate effet) {
         Map<String, Object> diplome = etat.diplome();
+        String grade = etat.gradeCible() == null || etat.situation() == null ? ""
+                : ", grade " + etat.situation().get("grade_code") + " vers " + etat.gradeCible().get("code");
         return "Reclassement de l'agent " + etat.employe().get("matricule")
-                + " selon le diplôme " + diplome.get("intitule")
-                + " (diplôme agent #" + diplome.get("employe_diplome_id")
-                + ", niveau #" + diplome.get("niveau_id") + " "
-                + diplome.get("niveau")
-                + ", ordre académique " + diplome.get("ordre_academique")
-                + ", obtenu le " + diplome.get("date_obtention") + "). "
-                + "Résultat RECLASSIFIED. Catégorie/corps : "
-                + "catégorie #" + etat.categorieActuelleId() + " "
-                + valeurAudit(etat.employe().get("categorie"))
-                + " (corps #" + etat.corpsActuelId() + ") "
-                + " / " + valeurAudit(etat.employe().get("corps_libelle"))
-                + " vers catégorie #" + etat.categorieCibleId() + " "
-                + valeurAudit(diplome.get("categorie_code"))
-                + " (corps #" + etat.corpsCibleId() + ") "
-                + " / " + valeurAudit(diplome.get("corps_libelle"))
-                + (etat.gradeCible() == null || etat.situation() == null ? ""
-                        : ". Grade : " + etat.situation().get("grade_code")
-                        + " (indice " + etat.situation().get("indice") + ") vers "
-                        + etat.gradeCible().get("code") + " (indice " + etat.gradeCible().get("indice") + ")")
-                + "; effet au " + effet + ".";
+                + " selon le diplôme " + valeurAudit(diplome.get("intitule"))
+                + " : catégorie " + valeurAudit(etat.employe().get("categorie"))
+                + " vers " + valeurAudit(diplome.get("categorie_code"))
+                + grade
+                + ", à compter du " + effet.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".";
     }
 
     private String valeurAudit(Object value) {

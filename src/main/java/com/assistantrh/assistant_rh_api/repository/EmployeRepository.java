@@ -62,6 +62,10 @@ public class EmployeRepository {
                 dv.code AS code_division,
                 dv.nom AS division,
 
+                -- Un compte SYGPERS actif : réservé au Service du Personnel, il se ferme si l'agent le quitte.
+                EXISTS (SELECT 1 FROM utilisateur cu WHERE cu.id = e.user_id AND cu.statut_compte = 'ACTIF')
+                    AS compte_utilisateur,
+
                 -- La situation de carrière en cours : grade et indice (liste des carrières).
                 (SELECT ec.code FROM historique_carriere h JOIN echelon ec ON ec.id = h.echelon_id
                  WHERE h.employe_id = e.id AND h.date_fin IS NULL
@@ -148,6 +152,9 @@ public class EmployeRepository {
             SELECT
                 e.id,
                 e.user_id,
+                -- Un compte SYGPERS actif : réservé au Service du Personnel, il se ferme si l'agent le quitte.
+                EXISTS (SELECT 1 FROM utilisateur cu WHERE cu.id = e.user_id AND cu.statut_compte = 'ACTIF')
+                    AS compte_utilisateur,
                 e.matricule,
                 e.nom,
                 e.prenom,
@@ -180,7 +187,6 @@ public class EmployeRepository {
                 co.code AS corps,
                 co.libelle AS corps_libelle,
 
-                e.lieu_travail,
                 e.photo,
 
                 u.email,
@@ -388,7 +394,6 @@ public class EmployeRepository {
                 co.code AS corps,
                 co.libelle AS corps_libelle,
 
-                e.lieu_travail,
                 e.photo,
 
                 u.email,
@@ -877,7 +882,6 @@ public class EmployeRepository {
             java.sql.Date dateEmbauche,
             Integer typeEmploiId,
             Integer categorieId,
-            String lieuTravail,
             String photo,
             Integer userId,
             Long localiteResidenceId
@@ -897,14 +901,13 @@ public class EmployeRepository {
                 date_embauche,
                 type_emploi_id,
                 categorie_id,
-                lieu_travail,
                 photo,
                 user_id,
                 localite_residence_id
             )
             VALUES (
                 ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                ?, ?, ?, ?, ?, ?
+                ?, ?, ?, ?, ?
             )
             RETURNING id
             """;
@@ -924,7 +927,6 @@ public class EmployeRepository {
                 dateEmbauche,
                 typeEmploiId,
                 categorieId,
-                lieuTravail,
                 photo,
                 userId,
                 localiteResidenceId
@@ -979,29 +981,6 @@ public class EmployeRepository {
                 effacerLocaliteResidence,
                 localiteResidenceId,
                 employeId
-        );
-    }
-
-    /**
-     * Met à jour uniquement le lieu de travail actuel.
-     *
-     * Les IDs du poste/service sont désormais gérés par affectation.
-     */
-    public int updateLieuTravail(
-            Integer id,
-            String lieuTravail
-    ) {
-
-        String sql = """
-            UPDATE employe
-            SET lieu_travail = ?
-            WHERE id = ?
-            """;
-
-        return jdbcTemplate.update(
-                sql,
-                lieuTravail,
-                id
         );
     }
 
@@ -1103,7 +1082,6 @@ public class EmployeRepository {
                  WHERE gi.categorie_id = e.categorie_id AND gi.echelon_id = sc.echelon_id) AS indice,
                 sc.date_debut AS carriere_date_debut,
 
-                e.lieu_travail,
                 e.photo,
                 u.email
 

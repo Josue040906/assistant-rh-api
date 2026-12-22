@@ -226,6 +226,11 @@ public class UtilisateurService {
         return utilisateurRepository.estAgentSpersActif(utilisateurId);
     }
 
+    /** Après une mutation : le compte de l'agent est fermé s'il a quitté le Service du Personnel. */
+    public Optional<String> fermerCompteHorsServiceDuPersonnel(int employeId) {
+        return utilisateurRepository.fermerCompteHorsServiceDuPersonnel(employeId);
+    }
+
     public List<Map<String, Object>> listerComptesEnAttente(
             int acteurId
     ) {

@@ -76,14 +76,12 @@ class DemandeApplicabiliteServiceTests {
     }
 
     @Test
-    void uneMutationDeLieuSeulGardeLePosteEtLeServiceActuels() {
-        when(affectations.findActiveByEmployeId(42)).thenReturn(Map.of("poste_id", 3, "service_id", 2));
+    void uneMutationVaVersLePosteEtLeServiceDemandes() {
         Map<String, Object> cible = new HashMap<>();
-        cible.put("posteId", null);
-        cible.put("serviceId", null);
-        cible.put("lieuTravail", "Toamasina");
+        cible.put("posteId", 7);
+        cible.put("serviceId", 2);
 
-        assertEquals(new DemandeApplicabiliteService.CibleMutation(3, 2, "Toamasina"),
+        assertEquals(new DemandeApplicabiliteService.CibleMutation(7, 2),
                 service.cibleMutation(42, Map.of("situationDemandee", cible)));
     }
 
@@ -93,22 +91,22 @@ class DemandeApplicabiliteServiceTests {
         Map<String, Object> cible = new HashMap<>();
         cible.put("serviceId", 8);
 
-        assertEquals("Précisez le poste dans le nouveau service : une affectation exige un poste.",
+        assertEquals("Précisez le service et le poste : une affectation exige un poste.",
                 assertThrows(IllegalArgumentException.class,
                         () -> service.cibleMutation(42, Map.of("situationDemandee", cible))).getMessage());
-        assertEquals(Optional.of("Précisez le poste dans le nouveau service : une affectation exige un poste."),
+        assertEquals(Optional.of("Précisez le service et le poste : une affectation exige un poste."),
                 service.empechement("MUTATION", 42, Map.of("situationDemandee", cible), demain, null));
     }
 
     @Test
     void uneMutationEstVerifieeParLaMemeRegleQueLaMutationDirecte() {
-        when(affectation.empechementMutation(42, 12, 5, null, demain))
+        when(affectation.empechementMutation(42, 12, 5, demain))
                 .thenReturn(Optional.of("L'agent occupe déjà ce poste dans ce service : rien ne changerait."));
 
         assertEquals(Optional.of("L'agent occupe déjà ce poste dans ce service : rien ne changerait."),
                 service.empechement("MUTATION", 42,
                         Map.of("situationDemandee", Map.of("posteId", 12, "serviceId", 5)), demain, null));
-        verify(affectation).empechementMutation(42, 12, 5, null, demain);
+        verify(affectation).empechementMutation(42, 12, 5, demain);
     }
 
     @Test

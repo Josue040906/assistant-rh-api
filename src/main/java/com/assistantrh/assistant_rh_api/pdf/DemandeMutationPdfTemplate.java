@@ -37,8 +37,7 @@ public class DemandeMutationPdfTemplate {
                 + (divisionSouhaitee == null ? "" : "la division " + divisionSouhaitee + ", ")
                 + valeur(situationDemandee.get("service"))
                 + ", " + valeur(situationDemandee.get("direction"))
-                + ", au poste de " + valeur(situationDemandee.get("poste"))
-                + ", à " + valeur(situationDemandee.get("lieuTravail")) + ".";
+                + ", au poste de " + valeur(situationDemandee.get("poste")) + ".";
         if (!"Non renseigné".equals(dateEffet)) {
             texte += "\n\nDate d'effet souhaitée : " + dateEffet + ".";
         }
@@ -79,10 +78,6 @@ public class DemandeMutationPdfTemplate {
                                 valeur(situationActuelle.get("poste"))
                         ),
                         new PdfDocumentField(
-                                "Lieu de travail actuel",
-                                valeur(situationActuelle.get("lieuTravail"))
-                        ),
-                        new PdfDocumentField(
                                 "Direction souhaitée",
                                 valeur(situationDemandee.get("direction"))
                         ),
@@ -97,10 +92,6 @@ public class DemandeMutationPdfTemplate {
                         new PdfDocumentField(
                                 "Poste souhaité",
                                 valeur(situationDemandee.get("poste"))
-                        ),
-                        new PdfDocumentField(
-                                "Lieu de travail souhaité",
-                                valeur(situationDemandee.get("lieuTravail"))
                         ),
                         new PdfDocumentField("Date d'effet souhaitée", dateEffet),
                         new PdfDocumentField("Motif", motif)
