@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import com.assistantrh.assistant_rh_api.repository.ProfilComplementaireRepository;
 import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
@@ -67,7 +68,7 @@ public class ProfilComplementaireService {
     @Transactional
     public Map<String, Object> enregistrerPourAgent(Integer employeId, Integer acteurId, Map<String, Object> corps) {
         if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException("Seul un agent actif du Service du Personnel peut modifier ce profil.");
+            throw new AccesRefuseException("Seul un agent actif du Service du Personnel peut modifier ce profil.");
         }
         return enregistrer(employeId, corps);
     }

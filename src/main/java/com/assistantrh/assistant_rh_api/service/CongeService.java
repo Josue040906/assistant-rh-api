@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.CongeRepository;
 import com.assistantrh.assistant_rh_api.repository.SituationCarriereRepository;
 import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
@@ -141,7 +142,7 @@ public class CongeService {
             Long documentId, String referenceActe
     ) {
         if (acteurId == null || acteurId <= 0 || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
+            throw new AccesRefuseException(
                     "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel.");
         }
         if (debut == null || fin == null || fin.isBefore(debut)) {

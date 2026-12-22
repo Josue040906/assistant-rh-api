@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.controller;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.exception.CinDejaUtiliseException;
 import com.assistantrh.assistant_rh_api.exception.LocaliteInvalideException;
 import com.assistantrh.assistant_rh_api.exception.TelephoneInvalideException;
@@ -9,6 +10,7 @@ import com.assistantrh.assistant_rh_api.exception.ReclassementException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -84,6 +86,13 @@ public class ApiExceptionHandler {
                 ));
     }
 
+    /** Un droit manque : 403, pas une erreur de saisie. */
+    @ExceptionHandler(AccesRefuseException.class)
+    public ResponseEntity<Map<String, String>> gererAccesRefuse(AccesRefuseException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("code", "FORBIDDEN", "message", exception.getMessage()));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> gererRequeteInvalide(
             IllegalArgumentException exception
@@ -109,6 +118,23 @@ public class ApiExceptionHandler {
     ) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
+    }
+
+    /**
+     * Une règle de la base refuse l'écriture (doublon, élément encore lié, une
+     * seule période ouverte…) : c'est un conflit, pas une panne du service.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>> gererRegleDesDonnees(
+            DataIntegrityViolationException exception
+    ) {
+        log.warn("Écriture refusée par une contrainte de la base : {}", exception.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "code", "DATA_CONFLICT",
+                        "message", "L'opération contredit les données déjà enregistrées (doublon ou élément lié) : "
+                                + "rien n'a été enregistré. Rechargez la page et vérifiez la situation."
+                ));
     }
 
     @ExceptionHandler(DataAccessException.class)

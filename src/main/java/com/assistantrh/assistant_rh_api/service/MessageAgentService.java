@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.DocumentRhRepository;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import com.assistantrh.assistant_rh_api.repository.MessageAgentRepository;
@@ -283,7 +284,7 @@ public class MessageAgentService {
 
     private void verifierPersonnel(Integer acteurId) {
         if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException("Seul un agent actif du Service du Personnel gère les e-mails aux agents.");
+            throw new AccesRefuseException("Seul un agent actif du Service du Personnel gère les e-mails aux agents.");
         }
     }
 

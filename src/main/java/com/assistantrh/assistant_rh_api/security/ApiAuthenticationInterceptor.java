@@ -18,6 +18,8 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
     private static final String SIGNUP_PATH = "/api/utilisateurs/inscription";
     /** Le réveil de l'API à l'ouverture du site : public, sans donnée. */
     private static final String SANTE_PATH = "/api/sante";
+    /** Changer son propre mot de passe : un jeton valide suffit. */
+    private static final String MOT_DE_PASSE_PATH = "/api/utilisateurs/mot-de-passe";
 
     private final BearerTokenService bearerTokenService;
     private final UtilisateurService utilisateurService;
@@ -62,12 +64,13 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
         request.setAttribute(USER_ID_ATTRIBUTE, utilisateurId);
 
         /*
-         * Les données et fonctions RH sont réservées aux comptes SPERS
-         * actifs (agent ou chef), y compris les routes de consultation
-         * qui étaient auparavant accessibles sans authentification.
+         * Tout le reste de l'API est réservé aux comptes SPERS actifs (agent
+         * ou chef) : une route nouvelle est protégée d'office, sans liste à
+         * tenir à jour. Seul le changement de son mot de passe se contente
+         * d'un jeton valide.
          */
         String path = cheminApplication(request);
-        if (requiertCompteSpersActif(path)
+        if (!MOT_DE_PASSE_PATH.equals(path)
                 && !utilisateurService.estAgentSpersActif(utilisateurId)) {
             return interdire(response);
         }
@@ -94,30 +97,6 @@ public class ApiAuthenticationInterceptor implements HandlerInterceptor {
     private boolean estLecture(HttpServletRequest request) {
         return "GET".equalsIgnoreCase(request.getMethod())
                 || "HEAD".equalsIgnoreCase(request.getMethod());
-    }
-
-    private boolean requiertCompteSpersActif(String path) {
-        return path.matches(
-                "/api/(?:"
-                        + "employes(?:/.*)?"
-                        + "|recherche/agents(?:/.*)?"
-                        + "|profil(?:/agent(?:/.*)?)?"
-                        + "|referentiels(?:/.*)?"
-                        + "|carrieres(?:/.*)?"
-                        + "|documents(?:/.*)?"
-                        + "|pieces-scannees(?:/.*)?"
-                        + "|pieces-justificatives(?:/.*)?"
-                        + "|notifications(?:/.*)?"
-                        + "|organisation(?:/.*)?"
-                        + "|directions(?:/.*)?"
-                        + "|services(?:/.*)?"
-                        + "|divisions(?:/.*)?"
-                        + "|postes(?:/.*)?"
-                        + "|grades(?:/.*)?"
-                        + "|statuts(?:/.*)?"
-                        + ")"
-                )
-                || path.matches("/uploads/employes(?:/.*)?");
     }
 
     private String cheminApplication(HttpServletRequest request) {

@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.DocumentRhRepository;
 import com.assistantrh.assistant_rh_api.repository.NotificationRepository;
 import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
@@ -336,14 +337,14 @@ public class DocumentCycleService {
         Object auteur = document.get("auteur_id");
         boolean estAuteur = auteur instanceof Number number && number.intValue() == acteurId;
         if (!estAuteur && !utilisateurRepository.estChefActif(acteurId)) {
-            throw new IllegalArgumentException("Seul l'auteur de la demande ou un chef peut l'annuler.");
+            throw new AccesRefuseException("Seul l'auteur de la demande ou un chef peut l'annuler.");
         }
     }
 
     /** Saisir une réponse ou appliquer une demande acceptée : tout agent actif du Service du Personnel. */
     private void verifierPersonnel(Integer acteurId) {
         if (acteurId == null || acteurId <= 0 || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException("Seul un agent actif du Service du Personnel peut le faire.");
+            throw new AccesRefuseException("Seul un agent actif du Service du Personnel peut le faire.");
         }
     }
 

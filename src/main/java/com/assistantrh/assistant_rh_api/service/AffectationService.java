@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.AffectationRepository;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import org.springframework.stereotype.Service;
@@ -361,7 +362,7 @@ public class AffectationService {
     private void verifierActeur(Integer acteurId) {
         if (acteurId == null || acteurId <= 0
                 || !utilisateurService.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
+            throw new AccesRefuseException(
                     "L'acteur n'est pas autorisé à effectuer cette opération dans SYGPERS."
             );
         }

@@ -352,6 +352,30 @@ class ApiAuthenticationInterceptorTests {
     }
 
     @Test
+    void toutesLesRoutesExigentUnCompteSpersActifMemeLesNouvelles() throws Exception {
+        when(utilisateurService.estAgentSpersActif(42)).thenReturn(false);
+        for (String route : new String[] {
+                "/api/carriere/situation-actuelle", "/api/parcours", "/api/villes", "/api/localites/regions",
+                "/api/releve", "/api/messages-agents", "/api/a-faire", "/api/activites", "/api/route-future"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", route);
+            request.addHeader("Authorization", "Bearer " + tokenService.creerJeton(42));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            assertFalse(interceptor.preHandle(request, response, new Object()), route);
+            assertEquals(403, response.getStatus(), route);
+        }
+    }
+
+    @Test
+    void changerSonMotDePasseNeDemandeQuUnJetonValide() throws Exception {
+        when(utilisateurService.estAgentSpersActif(42)).thenReturn(false);
+        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/api/utilisateurs/mot-de-passe");
+        request.addHeader("Authorization", "Bearer " + tokenService.creerJeton(42));
+
+        assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
     void refuseUnJetonInvalideSurLesRoutesDeRecherche() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(
                 "GET",
@@ -366,6 +390,7 @@ class ApiAuthenticationInterceptorTests {
 
     @Test
     void ajouteLIdentiteVerifieeAuContexteDeRequete() throws Exception {
+        when(utilisateurService.estAgentSpersActif(42)).thenReturn(true);
         MockHttpServletRequest request = new MockHttpServletRequest(
                 "GET",
                 "/api/activites"

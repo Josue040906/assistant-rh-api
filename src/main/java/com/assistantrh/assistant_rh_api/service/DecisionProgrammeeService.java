@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.DecisionProgrammeeRepository;
 import com.assistantrh.assistant_rh_api.repository.DepartRepository;
 import com.assistantrh.assistant_rh_api.repository.DocumentRhRepository;
@@ -533,7 +534,7 @@ public class DecisionProgrammeeService {
 
     private void verifierActeur(Integer acteurId) {
         if (acteurId == null || acteurId <= 0 || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
+            throw new AccesRefuseException(
                     "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel.");
         }
     }

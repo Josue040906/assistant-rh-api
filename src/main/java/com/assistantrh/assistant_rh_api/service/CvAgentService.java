@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.pdf.CvAgentPdfGenerator;
 import com.assistantrh.assistant_rh_api.pdf.PhotoAgentStorage;
 import com.assistantrh.assistant_rh_api.repository.AffectationRepository;
@@ -50,7 +51,7 @@ public class CvAgentService {
                 .orElseThrow(() -> new IllegalArgumentException("L'agent demandé n'existe pas."));
         boolean lui = acteurId != null && Objects.equals(toInteger(agent.get("user_id")), acteurId);
         if (!lui && (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId))) {
-            throw new IllegalArgumentException("Seul le Service du Personnel, ou l'agent lui-même, obtient ce CV.");
+            throw new AccesRefuseException("Seul le Service du Personnel, ou l'agent lui-même, obtient ce CV.");
         }
         byte[] pdf = generateur.generer(new CvAgentPdfGenerator.CvAgent(
                 agent,

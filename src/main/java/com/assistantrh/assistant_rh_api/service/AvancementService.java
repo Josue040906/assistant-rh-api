@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.EmployeRepository;
 import com.assistantrh.assistant_rh_api.repository.SituationCarriereRepository;
 import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
@@ -260,7 +261,7 @@ public class AvancementService {
     private void verifierActeur(Integer acteurId) {
         if (acteurId == null || acteurId <= 0
                 || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
+            throw new AccesRefuseException(
                     "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel."
             );
         }

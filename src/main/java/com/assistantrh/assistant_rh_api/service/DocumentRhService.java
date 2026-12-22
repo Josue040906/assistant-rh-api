@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.model.Document;
 import com.assistantrh.assistant_rh_api.model.ProgressionCarriere;
 import com.assistantrh.assistant_rh_api.model.SituationCarriereSnapshot;
@@ -1125,7 +1126,7 @@ public class DocumentRhService {
     /** Le chef du Service du Personnel choisit le décideur par défaut d'un type de demande. */
     public void changerDestinataireType(Integer typeDocumentId, Integer posteId, boolean acteurEstChef) {
         if (!acteurEstChef) {
-            throw new IllegalArgumentException("Seul le chef du Service du Personnel règle le destinataire des demandes.");
+            throw new AccesRefuseException("Seul le chef du Service du Personnel règle le destinataire des demandes.");
         }
         if (posteId != null && !documentRhRepository.estPosteDeDecision(posteId)) {
             throw new IllegalArgumentException("Choisissez un poste de décision (chef de service ou directeur).");

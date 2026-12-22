@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.controller;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
 import com.assistantrh.assistant_rh_api.security.ApiAuthenticationInterceptor;
 import com.assistantrh.assistant_rh_api.service.ReleveService;
@@ -53,7 +54,7 @@ public class ReleveController {
 
     private void verifierPersonnel(Integer acteurId) {
         if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException("Le plan de relève est réservé au Service du Personnel.");
+            throw new AccesRefuseException("Le plan de relève est réservé au Service du Personnel.");
         }
     }
 
@@ -64,7 +65,7 @@ public class ReleveController {
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId
     ) {
         if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException("Le plan de relève est réservé au Service du Personnel.");
+            throw new AccesRefuseException("Le plan de relève est réservé au Service du Personnel.");
         }
         return releveService.tableau(horizon);
     }

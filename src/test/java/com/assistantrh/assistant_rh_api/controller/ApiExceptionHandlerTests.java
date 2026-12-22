@@ -89,4 +89,30 @@ class ApiExceptionHandlerTests {
                 response.getBody().get("message")
         );
     }
+
+    @Test
+    void unRefusDeDroitRepond403EtPasUneErreurDeSaisie() {
+        var resolver = new org.springframework.web.method.annotation.ExceptionHandlerMethodResolver(ApiExceptionHandler.class);
+        assertEquals("gererAccesRefuse",
+                resolver.resolveMethod(new com.assistantrh.assistant_rh_api.exception.AccesRefuseException("Refusé.")).getName());
+        assertEquals("gererRequeteInvalide", resolver.resolveMethod(new IllegalArgumentException("Date invalide.")).getName());
+
+        ResponseEntity<Map<String, String>> response = new ApiExceptionHandler().gererAccesRefuse(
+                new com.assistantrh.assistant_rh_api.exception.AccesRefuseException("Réservé au Service du Personnel."));
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals("Réservé au Service du Personnel.", response.getBody().get("message"));
+    }
+
+    @Test
+    void uneContrainteDeLaBaseRepondUnConflitEtPasUnePanne() {
+        var resolver = new org.springframework.web.method.annotation.ExceptionHandlerMethodResolver(ApiExceptionHandler.class);
+        var violation = new org.springframework.dao.DuplicateKeyException("uq_affectation_employe_active");
+        assertEquals("gererRegleDesDonnees", resolver.resolveMethod(violation).getName());
+        assertEquals("gererDependanceIndisponible",
+                resolver.resolveMethod(new DataAccessResourceFailureException("connexion perdue")).getName());
+
+        ResponseEntity<Map<String, String>> response = new ApiExceptionHandler().gererRegleDesDonnees(violation);
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertEquals("DATA_CONFLICT", response.getBody().get("code"));
+    }
 }

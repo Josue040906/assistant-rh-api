@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.service;
 
+import com.assistantrh.assistant_rh_api.exception.AccesRefuseException;
 import com.assistantrh.assistant_rh_api.repository.DepartRepository;
 import com.assistantrh.assistant_rh_api.repository.SituationCarriereRepository;
 import com.assistantrh.assistant_rh_api.repository.UtilisateurRepository;
@@ -41,7 +42,7 @@ public class DepartService {
     public Map<String, Object> enregistrer(Integer employeId, Integer acteurId, LocalDate dateDepart, String motif,
                                            String signataire, String observation) {
         if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
+            throw new AccesRefuseException(
                     "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel.");
         }
         String code = motif == null ? "" : motif.trim().toUpperCase(Locale.ROOT);
@@ -60,7 +61,7 @@ public class DepartService {
     public Map<String, Object> enregistrerDecision(Integer employeId, Integer acteurId, LocalDate dateDepart,
                                                    String motif, String reference, String observation) {
         if (acteurId == null || !utilisateurRepository.estAgentSpersActif(acteurId)) {
-            throw new IllegalArgumentException(
+            throw new AccesRefuseException(
                     "L'acteur n'est pas un utilisateur actif autorisé du Service du Personnel.");
         }
         String code = motif == null ? "" : motif.trim().toUpperCase(Locale.ROOT);
