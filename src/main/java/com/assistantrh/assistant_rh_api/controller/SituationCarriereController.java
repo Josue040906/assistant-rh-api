@@ -122,6 +122,12 @@ public class SituationCarriereController {
     }
 
     /** Le premier jour où un congé de cette durée peut commencer ; « jour » est vide s'il n'y en a pas. */
+    /** Tous les congés pris par l'agent (commencés ou passés), pour suivre leurs pièces. */
+    @GetMapping("/api/carrieres/employes/{id:\\d+}/conges/historique")
+    public List<Map<String, Object>> historiqueConges(@PathVariable Integer id) {
+        return congeService.historique(id);
+    }
+
     @GetMapping("/api/carrieres/employes/{id:\\d+}/conges/premier-jour")
     public ResponseEntity<Map<String, Object>> premierJourConge(
             @PathVariable Integer id,

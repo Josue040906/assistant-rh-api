@@ -22,6 +22,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.sql.Date;
 class CongeServiceTests {
     private final CongeRepository conges = mock(CongeRepository.class);
     private final SituationCarriereRepository situations = mock(SituationCarriereRepository.class);
@@ -110,5 +111,16 @@ class CongeServiceTests {
 
         assertEquals(Optional.of(LocalDate.of(2027, 4, 1)), service.premierJourPossible(42, 6));
         assertThrows(IllegalArgumentException.class, () -> service.premierJourPossible(42, 0));
+    }
+
+    @Test
+    void listeTousLesCongesDeLAgentPourSuivreLeursPieces() {
+        List<Map<String, Object>> tous = List.of(
+                Map.of("id", 2, "date_debut", Date.valueOf("2026-03-02")),
+                Map.of("id", 1, "date_debut", Date.valueOf("2025-08-04")));
+        when(conges.congesDeLAgent(7)).thenReturn(tous);
+
+        assertEquals(tous, service.historique(7));
+        assertThrows(IllegalArgumentException.class, () -> service.historique(0));
     }
 }

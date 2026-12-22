@@ -73,6 +73,14 @@ public class CongeService {
         return resultat;
     }
 
+    /** Tous les congés pris par l'agent, du plus récent au plus ancien. */
+    public List<Map<String, Object>> historique(Integer employeId) {
+        if (employeId == null || employeId <= 0) {
+            throw new IllegalArgumentException("L'identifiant de l'agent est invalide.");
+        }
+        return congeRepository.congesDeLAgent(employeId);
+    }
+
     /** Les jours des congés accordés qui commencent avant ce jour, la même année, sans avoir encore été pris. */
     private BigDecimal joursReserves(Integer employeId, LocalDate jour) {
         return congeRepository.congesReserves(employeId, jour.getYear()).stream()

@@ -67,6 +67,17 @@ public class CongeRepository {
                 """, employeId, annee);
     }
 
+    /** Tous les congés de l'agent, du plus récent au plus ancien : leurs pièces se suivent depuis cette liste. */
+    public List<Map<String, Object>> congesDeLAgent(Integer employeId) {
+        return jdbcTemplate.queryForList("""
+                SELECT c.id, c.date_debut, c.date_fin, c.jours, d.reference_document
+                FROM conge c
+                LEFT JOIN document d ON d.id = c.document_id
+                WHERE c.employe_id = ?
+                ORDER BY c.date_debut DESC, c.id DESC
+                """, employeId);
+    }
+
     /**
      * Les congés accordés qui n'ont pas encore commencé (demandes acceptées, appliquées à leur
      * premier jour) : leurs jours ne sont plus disponibles pour un autre congé de la même année.
