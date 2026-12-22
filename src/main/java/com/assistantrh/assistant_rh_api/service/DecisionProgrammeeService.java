@@ -340,6 +340,36 @@ public class DecisionProgrammeeService {
         return appliquees;
     }
 
+    /** Le sort d'un échange de postes appliqué sur demande : fait, ou la raison de l'échec. */
+    public record ResultatEchange(boolean applique, String raison) {
+    }
+
+    /**
+     * Une demande de mutation acceptée qui ne peut pas s'appliquer seule (son poste est complet)
+     * ferme peut-être un échange de postes dont toutes les mutations sont arrivées à leur date :
+     * elles s'appliquent alors ensemble, aussitôt, sans attendre le passage de chaque heure.
+     * Vide si la demande n'appartient à aucun échange prêt.
+     */
+    public Optional<ResultatEchange> appliquerEchangeDe(long documentId) {
+        LocalDate jour = aujourdhui();
+        List<Echeance> mutations = new ArrayList<>();
+        repository.aEcheance(jour).forEach(decision -> mutations.add(new Echeance(true, decision)));
+        repository.demandesAEcheance(jour).forEach(demande -> mutations.add(new Echeance(false, demande)));
+        mutations.removeIf(echeance -> echeance.rang() != RANG_MUTATION);
+        List<Echeance> boucle = boucle(mutations);
+        while (!boucle.isEmpty()) {
+            if (boucle.stream().anyMatch(echeance -> !echeance.decision() && echeance.id() == documentId)) {
+                String erreur = tenterEnsemble(boucle);
+                return Optional.of(erreur == null
+                        ? new ResultatEchange(true, null)
+                        : new ResultatEchange(false, "Échange de postes impossible : " + erreur));
+            }
+            mutations.removeAll(boucle);
+            boucle = boucle(mutations);
+        }
+        return Optional.empty();
+    }
+
     /** Une mutation en attente : l'agent, le poste qu'il quitte et celui qu'il vise. */
     private record Mouvement(Echeance echeance, Integer agent, Integer depart, Integer vise) {
     }

@@ -322,6 +322,11 @@ public class AffectationService {
      * transaction de l'appelant. Pendant l'action, la place d'un agent qui part dans
      * l'échange compte comme libre ; après, aucun poste visé ne doit être en surnombre.
      */
+    /** Exécute l'action comme pendant un échange entre ces agents : leurs places comptent comme libres. */
+    public void pendantUnEchange(java.util.Set<Integer> agents, Runnable action) {
+        affectationRepository.pendantUnEchange(agents, action);
+    }
+
     public void appliquerEchange(java.util.Set<Integer> agents, java.util.Set<Integer> postesVises, Runnable action) {
         affectationRepository.pendantUnEchange(agents, action);
         postesVises.forEach(affectationRepository::verifierSansSurnombre);

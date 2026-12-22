@@ -320,4 +320,69 @@ class DocumentCycleServiceTests {
         assertThrows(IllegalArgumentException.class, () -> service.archiverDocument(0L, 5));
         verify(documents, never()).changerStatut(eq(0L), any(), any());
     }
+
+    @Test
+    void unAccordDontLaDateEstAtteinteSAppliqueAussitot() {
+        demande("AVANCEMENT", 5, LocalDate.now(), Map.of());
+
+        Map<String, Object> resultat = service.appliquerSiEcheance(9L, 5);
+
+        assertEquals(true, resultat.get("applique"));
+        verify(avancement).confirmer(42, 5, LocalDate.now(), REFERENCE);
+    }
+
+    @Test
+    void unAccordADateFutureSAppliqueraSeulCeJourLa() {
+        LocalDate plusTard = LocalDate.now().plusDays(10);
+        demande("AVANCEMENT", 5, plusTard, Map.of());
+
+        Map<String, Object> resultat = service.appliquerSiEcheance(9L, 5);
+
+        assertEquals(false, resultat.get("applique"));
+        assertEquals("Demande acceptée : elle s'appliquera automatiquement le "
+                + plusTard.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".", resultat.get("message"));
+        verifyNoInteractions(avancement);
+    }
+
+    @Test
+    void unAccordQuiNePeutPasEncoreSAppliquerGardeLAccordEtDonneLaRaison() {
+        demande("AVANCEMENT", 5, LocalDate.now(), Map.of());
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Le poste est complet."))
+                .when(avancement).confirmer(42, 5, LocalDate.now(), REFERENCE);
+
+        Map<String, Object> resultat = service.appliquerSiEcheance(9L, 5);
+
+        assertEquals(false, resultat.get("applique"));
+        assertEquals("Le poste est complet.", resultat.get("raison"));
+    }
+
+    @Test
+    void lAccordDUneMutationDEchangeCompteLaPlaceDuPartenaireCommeLibre() {
+        demande("MUTATION", "CREE", 5, LocalDate.now(), Map.of());
+        when(documents.partenairesDEchange(9L)).thenReturn(java.util.Set.of(43));
+        when(documents.enregistrerDecision(eq(9L), eq("ACCEPTE"), any(), any(), any(), any(), eq(5))).thenReturn(true);
+        boolean[] pendantLEchange = {false};
+        org.mockito.Mockito.doAnswer(appel -> {
+            pendantLEchange[0] = true;
+            ((Runnable) appel.getArgument(1)).run();
+            pendantLEchange[0] = false;
+            return null;
+        }).when(affectation).pendantUnEchange(eq(java.util.Set.of(42, 43)), any());
+        when(applicabilite.empechement(anyMap())).thenAnswer(appel -> pendantLEchange[0]
+                ? Optional.empty() : Optional.of("Le poste « Comptable » est complet (1/1)."));
+
+        service.deciderDocument(9L, 5, true, "Le Directeur des RH", LocalDate.now(), null, LocalDate.now());
+
+        verify(documents).enregistrerDecision(eq(9L), eq("ACCEPTE"), any(), any(), any(), any(), eq(5));
+    }
+
+    @Test
+    void horsEchangeUneMutationVersUnPosteCompletEstRefusee() {
+        demande("MUTATION", "CREE", 5, LocalDate.now(), Map.of());
+        when(applicabilite.empechement(anyMap())).thenReturn(Optional.of("Le poste « Comptable » est complet (1/1)."));
+
+        assertThrows(IllegalArgumentException.class, () -> service.deciderDocument(9L, 5, true,
+                "Le Directeur des RH", LocalDate.now(), null, LocalDate.now()));
+        verify(affectation, never()).pendantUnEchange(any(), any());
+    }
 }

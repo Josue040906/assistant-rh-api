@@ -54,6 +54,14 @@ public class DocumentCycleService {
     private final CongeService congeService;
     private final TitularisationService titularisationService;
 
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    /** Pour appliquer une demande dans sa propre transaction, juste après son accord. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTransactionManager(org.springframework.transaction.PlatformTransactionManager transactionManager) {
+        this.transactionManager = transactionManager;
+    }
+
     public DocumentCycleService(
             DocumentRhRepository documentRhRepository,
             NotificationRepository notificationRepository,
@@ -118,7 +126,20 @@ public class DocumentCycleService {
         if (acceptee) {
             // Entre la demande et la réponse, la situation de l'agent a pu changer.
             LocalDate effetAccorde = dateEffet != null ? dateEffet : date(document.get("date_effet"));
-            empechement(document, effetAccorde).ifPresent(obstacle -> {
+            // Une mutation d'un échange de postes : la place du partenaire, qui part dans
+            // l'échange, compte comme libre (les deux mutations s'appliqueront ensemble).
+            java.util.Set<Integer> partenaires = partenairesDEchange(document);
+            @SuppressWarnings("unchecked")
+            Optional<String>[] trouve = new Optional[] {Optional.empty()};
+            Runnable verifier = () -> trouve[0] = empechement(document, effetAccorde);
+            if (partenaires.isEmpty()) {
+                verifier.run();
+            } else {
+                java.util.Set<Integer> partants = new java.util.HashSet<>(partenaires);
+                partants.add(entier(document.get("employe_id")));
+                affectationService.pendantUnEchange(partants, verifier);
+            }
+            trouve[0].ifPresent(obstacle -> {
                 throw new IllegalArgumentException("Cette demande ne peut pas être acceptée : " + obstacle
                         + " Saisissez un refus ou annulez-la.");
             });
@@ -168,6 +189,50 @@ public class DocumentCycleService {
     }
 
     /**
+     * Juste après un accord : la date d'effet atteinte, la demande s'applique aussitôt
+     * (dans sa propre transaction) ; plus tard, elle s'appliquera seule ce jour-là.
+     * Rend { id, message, date_effet, applique, raison? } : un échec garde l'accord, et
+     * l'application automatique réessaiera (un échange de postes, par exemple, attend
+     * l'accord de l'autre demande).
+     */
+    public Map<String, Object> appliquerSiEcheance(Long id, Integer acteurId) {
+        Map<String, Object> document = documentPourCycle(id);
+        LocalDate effet = date(document.get("date_effet"));
+        Map<String, Object> resultat = new java.util.LinkedHashMap<>();
+        resultat.put("id", id);
+        resultat.put("date_effet", effet == null ? null : effet.toString());
+        if (effet != null && effet.isAfter(LocalDate.now())) {
+            resultat.put("applique", false);
+            resultat.put("message", "Demande acceptée : elle s'appliquera automatiquement le " + effet.format(JOUR) + ".");
+            return resultat;
+        }
+        try {
+            if (transactionManager == null) {
+                appliquerDocument(id, acteurId);
+            } else {
+                new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                        .executeWithoutResult(statut -> appliquerDocument(id, acteurId));
+            }
+            resultat.put("applique", true);
+            resultat.put("message", "Demande acceptée et appliquée : son effet est produit.");
+        } catch (RuntimeException refus) {
+            // La raison seule : l'accord est gardé, SYGPERS réessaiera (pas de conseil d'annuler ici).
+            String raison = String.valueOf(refus.getMessage())
+                    .replace(" Annulez cette demande : elle ne pourra pas être appliquée.", "");
+            boolean echange = !partenairesDEchange(document).isEmpty();
+            resultat.put("applique", false);
+            resultat.put("raison", raison);
+            resultat.put("echange", echange);
+            resultat.put("message", echange
+                    ? "Demande acceptée : elle fait partie d'un échange de postes et s'appliquera avec"
+                            + " l'autre demande, automatiquement, dès que celle-ci sera acceptée."
+                    : "Demande acceptée, mais pas encore appliquée : " + raison
+                            + " SYGPERS réessaiera automatiquement chaque heure.");
+        }
+        return resultat;
+    }
+
+    /**
      * L'auteur (ou un chef) renonce à une demande créée ou acceptée : elle ne
      * prendra jamais effet. Annuler une demande acceptée exige un motif (l'accord
      * signé existe), gardé dans ses données et dans le journal.
@@ -191,6 +256,16 @@ public class DocumentCycleService {
         }
         journaliser(document, acteurId, "ANNULATION_DOCUMENT", "Annulation de la demande ",
                 raison == null ? "" : " : " + raison);
+    }
+
+    /** Les partenaires d'échange d'une demande de mutation ; vide pour toute autre demande. */
+    private java.util.Set<Integer> partenairesDEchange(Map<String, Object> document) {
+        if (!"MUTATION".equals(document.get("type_code"))) {
+            return java.util.Set.of();
+        }
+        java.util.Set<Integer> partenaires = documentRhRepository.partenairesDEchange(
+                ((Number) document.get("id")).longValue());
+        return partenaires == null ? java.util.Set.of() : partenaires;
     }
 
     /** Ce qui empêche définitivement cette demande de produire son effet à cette date. */

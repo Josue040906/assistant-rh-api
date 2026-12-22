@@ -190,8 +190,8 @@ public class DecisionProgrammeeRepository {
         int demandes = jdbcTemplate.update("""
                 INSERT INTO notification (destinataire_id, type, titre, message, employe_id, cle_deduplication)
                 SELECT dest.id, 'DECISION_PROCHE',
-                       CASE WHEN d.date_effet - ?::date <= 7 THEN 'Demande appliquée dans moins d''une semaine'
-                            ELSE 'Demande appliquée dans moins d''un mois' END,
+                       CASE WHEN d.date_effet - ?::date <= 7 THEN 'Demande : application automatique dans moins d''une semaine'
+                            ELSE 'Demande : application automatique dans moins d''un mois' END,
                        CONCAT(d.objet, ' ', d.reference_document,
                               CASE WHEN BTRIM(CONCAT_WS(' ', e.prenom, e.nom)) <> ''
                                    THEN CONCAT(' (', BTRIM(CONCAT_WS(' ', e.prenom, e.nom)), ')') ELSE '' END,

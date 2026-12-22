@@ -25,6 +25,13 @@ public class DocumentRhController {
     private final IdempotenceService idempotenceService;
     private final DocumentCycleService documentCycleService;
     private final com.assistantrh.assistant_rh_api.repository.UtilisateurRepository utilisateurRepository;
+    private com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisionProgrammeeService;
+
+    /** Pour appliquer aussitôt un échange de postes ; absent des tests du seul contrôleur. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDecisionProgrammeeService(com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService service) {
+        this.decisionProgrammeeService = service;
+    }
 
     public DocumentRhController(
             DocumentRhService documentRhService,
@@ -185,7 +192,18 @@ public class DocumentRhController {
             @PathVariable Long id,
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId
     ) {
-        return cycle(id, () -> documentCycleService.appliquerDocument(id, acteurId), "Demande appliquée.");
+        ResponseEntity<?> reponse = cycle(id, () -> documentCycleService.appliquerDocument(id, acteurId),
+                "Demande appliquée.");
+        if (reponse.getStatusCode().is2xxSuccessful() || decisionProgrammeeService == null) {
+            return reponse;
+        }
+        // Une mutation d'un échange de postes ne s'applique pas seule : avec les autres, si elles sont dues.
+        return decisionProgrammeeService.appliquerEchangeDe(id)
+                .<ResponseEntity<?>>map(echange -> echange.applique()
+                        ? ResponseEntity.ok(Map.of("message",
+                                "Demande appliquée, avec les autres demandes de l'échange de postes.", "id", id))
+                        : ResponseEntity.badRequest().body(Map.of("message", echange.raison())))
+                .orElse(reponse);
     }
 
     /** L'auteur (ou un chef) renonce à un brouillon. */
@@ -212,10 +230,27 @@ public class DocumentRhController {
         try {
             java.time.LocalDate dateDecision = jour(corps.get("dateDecision"));
             java.time.LocalDate dateEffet = jour(corps.get("dateEffet"));
-            return cycle(id, () -> documentCycleService.deciderDocument(id, acteurId, "ACCEPTE".equals(decision),
-                    chaine(corps.get("signataire")), dateDecision,
+            ResponseEntity<?> reponse = cycle(id, () -> documentCycleService.deciderDocument(id, acteurId,
+                    "ACCEPTE".equals(decision), chaine(corps.get("signataire")), dateDecision,
                     chaine(corps.get("motif")), dateEffet),
                     "ACCEPTE".equals(decision) ? "Demande acceptée." : "Demande refusée.");
+            if (!"ACCEPTE".equals(decision) || !reponse.getStatusCode().is2xxSuccessful()) {
+                return reponse;
+            }
+            Map<String, Object> resultat = documentCycleService.appliquerSiEcheance(id, acteurId);
+            if (resultat.containsKey("raison") && decisionProgrammeeService != null) {
+                // Une mutation d'un échange de postes : avec les autres, si elles sont toutes acceptées.
+                java.util.Optional<com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService.ResultatEchange>
+                        echange = decisionProgrammeeService.appliquerEchangeDe(id);
+                if (echange.isPresent() && echange.get().applique()) {
+                    resultat.put("applique", true);
+                    resultat.put("echange", true);
+                    resultat.remove("raison");
+                    resultat.put("message", "Demande acceptée et appliquée, avec les autres demandes"
+                            + " de l'échange de postes : les agents ont changé de poste.");
+                }
+            }
+            return ResponseEntity.ok(resultat);
         } catch (java.time.format.DateTimeParseException erreur) {
             return ResponseEntity.badRequest().body(Map.of("message", "Une date est invalide (AAAA-MM-JJ)."));
         }

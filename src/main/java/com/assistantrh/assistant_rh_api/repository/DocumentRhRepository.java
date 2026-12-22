@@ -70,6 +70,25 @@ public class DocumentRhRepository {
     }
 
     /** L'identifiant du type de document de ce code, s'il existe. */
+    /**
+     * Les partenaires d'échange de cette demande de mutation : les agents qui occupent le
+     * poste qu'elle vise et dont une demande de mutation, créée ou acceptée, vise le poste
+     * que quitte l'agent. Vide hors d'un échange de postes.
+     */
+    public java.util.Set<Integer> partenairesDEchange(Long documentId) {
+        return new java.util.HashSet<>(jdbcTemplate.queryForList("""
+            SELECT DISTINCT autre.employe_id
+            FROM document d
+            JOIN affectation ici ON ici.employe_id = d.employe_id AND ici.date_fin IS NULL
+            JOIN document autre ON autre.id <> d.id AND autre.employe_id <> d.employe_id
+            JOIN type_document ta ON ta.id = autre.type_document_id AND ta.code = 'MUTATION'
+            JOIN affectation la ON la.employe_id = autre.employe_id AND la.date_fin IS NULL
+            WHERE d.id = ? AND autre.statut IN ('CREE', 'ACCEPTE')
+              AND CAST(la.poste_id AS text) = (d.donnees -> 'situationDemandee' ->> 'posteId')
+              AND (autre.donnees -> 'situationDemandee' ->> 'posteId') = CAST(ici.poste_id AS text)
+            """, Integer.class, documentId));
+    }
+
     public Optional<Integer> idTypeDocument(String code) {
         return jdbcTemplate.queryForList("SELECT id FROM type_document WHERE code = ?", Integer.class, code)
                 .stream().findFirst();
