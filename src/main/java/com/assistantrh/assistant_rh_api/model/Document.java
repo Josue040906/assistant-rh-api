@@ -26,8 +26,21 @@ public record Document(
         // La réponse reçue sur papier (acceptée ou refusée), si elle est saisie.
         DocumentDecision decision,
         // Demande en cours : ce qui l'empêche désormais de produire son effet, sinon null.
-        String empechement
+        String empechement,
+        // Rangée aux archives : quand et par qui, sinon null. Le statut garde son issue.
+        DocumentArchivage archivage
 ) {
+    public Document(
+            Integer id, String referenceDocument, Integer typeDocumentId, Integer employeId,
+            String destinataire, String objet, LocalDate dateDocument, LocalDate dateEffet,
+            String statut, String fichierPath, String observation, OffsetDateTime dateCreation,
+            Map<String, Object> donnees, Integer auteurId, DocumentDecision decision, String empechement
+    ) {
+        this(id, referenceDocument, typeDocumentId, employeId, destinataire, objet, dateDocument,
+                dateEffet, statut, fichierPath, observation, dateCreation, donnees, auteurId, decision,
+                empechement, null);
+    }
+
     public Document(
             Integer id, String referenceDocument, Integer typeDocumentId, Integer employeId,
             String destinataire, String objet, LocalDate dateDocument, LocalDate dateEffet,
@@ -41,7 +54,8 @@ public record Document(
     /** La même demande, avec ce qui l'empêche de produire son effet. */
     public Document avecEmpechement(String raison) {
         return new Document(id, referenceDocument, typeDocumentId, employeId, destinataire, objet, dateDocument,
-                dateEffet, statut, fichierPath, observation, dateCreation, donnees, auteurId, decision, raison);
+                dateEffet, statut, fichierPath, observation, dateCreation, donnees, auteurId, decision, raison,
+                archivage);
     }
 
     public Document(

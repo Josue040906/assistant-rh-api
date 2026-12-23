@@ -211,7 +211,12 @@ public class DocumentRhRepository {
                 decision_saisie_le,
                 (SELECT COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', es.prenom, es.nom)), ''), us.email)
                  FROM utilisateur us LEFT JOIN employe es ON es.user_id = us.id
-                 WHERE us.id = document.decision_saisie_par) AS decision_saisie_par_nom
+                 WHERE us.id = document.decision_saisie_par) AS decision_saisie_par_nom,
+                archive_le,
+                archive_par,
+                (SELECT COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ea.prenom, ea.nom)), ''), ua.email)
+                 FROM utilisateur ua LEFT JOIN employe ea ON ea.user_id = ua.id
+                 WHERE ua.id = document.archive_par) AS archive_par_nom
             FROM document
             WHERE (?::integer IS NULL OR employe_id = ?)
               AND (?::integer IS NULL OR type_document_id = ?)
@@ -253,7 +258,12 @@ public class DocumentRhRepository {
                 decision_saisie_le,
                 (SELECT COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', es.prenom, es.nom)), ''), us.email)
                  FROM utilisateur us LEFT JOIN employe es ON es.user_id = us.id
-                 WHERE us.id = document.decision_saisie_par) AS decision_saisie_par_nom
+                 WHERE us.id = document.decision_saisie_par) AS decision_saisie_par_nom,
+                archive_le,
+                archive_par,
+                (SELECT COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ea.prenom, ea.nom)), ''), ua.email)
+                 FROM utilisateur ua LEFT JOIN employe ea ON ea.user_id = ua.id
+                 WHERE ua.id = document.archive_par) AS archive_par_nom
             FROM document
             WHERE id = ?
             """;
@@ -275,7 +285,7 @@ public class DocumentRhRepository {
         return jdbcTemplate.queryForList("""
                 SELECT d.id, d.statut, d.auteur_id, d.employe_id, d.reference_document, d.objet,
                        d.date_effet, d.date_document, d.donnees::text AS donnees, td.code AS type_code,
-                       d.decision_signataire
+                       d.decision_signataire, d.archive_le
                 FROM document d
                 JOIN type_document td ON td.id = d.type_document_id
                 WHERE d.id = ?
@@ -325,6 +335,24 @@ public class DocumentRhRepository {
                 "UPDATE document SET statut = ? WHERE id = ? AND statut IN (" + places + ")",
                 arguments.toArray()
         ) == 1;
+    }
+
+    /**
+     * Range aux archives une demande terminée (appliquée, refusée ou annulée) qui
+     * ne l'est pas encore. Son statut ne change pas : il garde l'issue de la demande.
+     */
+    public boolean archiver(Long id, Integer acteurId) {
+        return jdbcTemplate.update("""
+                UPDATE document SET archive_le = now(), archive_par = ?
+                WHERE id = ? AND archive_le IS NULL AND statut IN ('APPLIQUE', 'REFUSE', 'ANNULE')
+                """, acteurId, id) == 1;
+    }
+
+    /** Ressort un document des archives : il retrouve sa place parmi les documents. */
+    public boolean desarchiver(Long id) {
+        return jdbcTemplate.update(
+                "UPDATE document SET archive_le = NULL, archive_par = NULL WHERE id = ? AND archive_le IS NOT NULL",
+                id) == 1;
     }
 
     /**
@@ -427,6 +455,7 @@ public class DocumentRhRepository {
                 d.date_effet,
                 d.statut,
                 (d.statut = 'ACCEPTE' AND d.date_effet <= CURRENT_DATE) AS applicable,
+                d.archive_le,
                 d.decision_acceptee,
                 d.decision_signataire,
                 d.decision_date,
@@ -500,6 +529,7 @@ public class DocumentRhRepository {
                 d.date_effet,
                 d.statut,
                 (d.statut = 'ACCEPTE' AND d.date_effet <= CURRENT_DATE) AS applicable,
+                d.archive_le,
                 d.decision_acceptee,
                 d.decision_signataire,
                 d.decision_date,
@@ -590,6 +620,7 @@ public class DocumentRhRepository {
                 d.date_effet,
                 d.statut,
                 (d.statut = 'ACCEPTE' AND d.date_effet <= CURRENT_DATE) AS applicable,
+                d.archive_le,
                 d.decision_acceptee,
                 d.decision_signataire,
                 d.decision_date,
@@ -692,6 +723,7 @@ public class DocumentRhRepository {
                 d.date_effet,
                 d.statut,
                 (d.statut = 'ACCEPTE' AND d.date_effet <= CURRENT_DATE) AS applicable,
+                d.archive_le,
                 d.decision_acceptee,
                 d.decision_signataire,
                 d.decision_date,
@@ -890,7 +922,9 @@ public class DocumentRhRepository {
                 resultSet.getObject("date_creation", OffsetDateTime.class),
                 lireDonnees(resultSet),
                 resultSet.getObject("auteur_id", Integer.class),
-                lireDecision(resultSet)
+                lireDecision(resultSet),
+                null,
+                lireArchivage(resultSet)
         );
     }
 
@@ -910,6 +944,17 @@ public class DocumentRhRepository {
                 resultSet.getString("decision_saisie_par_nom"),
                 resultSet.getObject("decision_saisie_le", OffsetDateTime.class)
         );
+    }
+
+    /** Le rangement aux archives, ou rien pour un document qui n'y est pas. */
+    private static com.assistantrh.assistant_rh_api.model.DocumentArchivage lireArchivage(ResultSet resultSet)
+            throws SQLException {
+        OffsetDateTime le = resultSet.getObject("archive_le", OffsetDateTime.class);
+        if (le == null) {
+            return null;
+        }
+        return new com.assistantrh.assistant_rh_api.model.DocumentArchivage(
+                le, resultSet.getObject("archive_par", Integer.class), resultSet.getString("archive_par_nom"));
     }
 
     private Map<String, Object> lireDonnees(ResultSet resultSet)

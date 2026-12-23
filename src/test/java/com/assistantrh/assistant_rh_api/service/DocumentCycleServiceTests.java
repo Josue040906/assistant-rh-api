@@ -313,12 +313,54 @@ class DocumentCycleServiceTests {
     @Test
     void lArchivageNAccepteQuUneDemandeAppliqueeRefuseeOuAnnulee() {
         demande("CONGE", 5, hier, Map.of());
-        when(documents.changerStatut(9L, "ARCHIVE", List.of("APPLIQUE", "REFUSE", "ANNULE"))).thenReturn(false);
+        when(documents.archiver(9L, 5)).thenReturn(false);
 
         assertEquals("Seule une demande appliquée, refusée ou annulée peut être archivée.",
                 assertThrows(IllegalArgumentException.class, () -> service.archiverDocument(9L, 5)).getMessage());
         assertThrows(IllegalArgumentException.class, () -> service.archiverDocument(0L, 5));
-        verify(documents, never()).changerStatut(eq(0L), any(), any());
+        verify(documents, never()).archiver(eq(0L), any());
+        verify(activites, never()).enregistrer(any(), any(), eq("ARCHIVAGE_DOCUMENT"), any());
+    }
+
+    @Test
+    void lArchivageGardeLeStatutDeLaDemandeEtSeJournalise() {
+        demande("AVANCEMENT", "ANNULE", 5, hier, Map.of());
+        when(documents.archiver(9L, 5)).thenReturn(true);
+
+        service.archiverDocument(9L, 5);
+
+        verify(documents).archiver(9L, 5);
+        verify(documents, never()).changerStatut(eq(9L), any(), any());
+        verify(activites).enregistrer(5, 42, "ARCHIVAGE_DOCUMENT", "Archivage du document DOC-2026-00009");
+    }
+
+    @Test
+    void unDocumentDejaArchiveNeSArchivePasDeuxFois() {
+        demande("AVANCEMENT", "APPLIQUE", 5, hier, Map.of()).put("archive_le", java.time.OffsetDateTime.now());
+
+        assertEquals("Ce document est déjà aux archives.",
+                assertThrows(IllegalArgumentException.class, () -> service.archiverDocument(9L, 5)).getMessage());
+        verify(documents, never()).archiver(any(), any());
+    }
+
+    @Test
+    void unDocumentArchiveRessortDesArchives() {
+        demande("AVANCEMENT", "APPLIQUE", 5, hier, Map.of()).put("archive_le", java.time.OffsetDateTime.now());
+        when(documents.desarchiver(9L)).thenReturn(true);
+
+        service.desarchiverDocument(9L, 7);
+
+        verify(activites).enregistrer(7, 42, "DESARCHIVAGE_DOCUMENT", "Sortie des archives du document DOC-2026-00009");
+    }
+
+    @Test
+    void seulUnDocumentArchiveRessortDesArchives() {
+        demande("AVANCEMENT", "APPLIQUE", 5, hier, Map.of());
+        when(documents.desarchiver(9L)).thenReturn(false);
+
+        assertEquals("Ce document n'est pas aux archives.",
+                assertThrows(IllegalArgumentException.class, () -> service.desarchiverDocument(9L, 5)).getMessage());
+        verify(activites, never()).enregistrer(any(), any(), eq("DESARCHIVAGE_DOCUMENT"), any());
     }
 
     @Test

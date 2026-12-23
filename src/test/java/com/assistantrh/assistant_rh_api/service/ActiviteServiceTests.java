@@ -55,6 +55,18 @@ class ActiviteServiceTests {
     }
 
     @Test
+    void reconnaitChaqueEtapeDuCycleDesDocuments() {
+        for (String type : List.of("NOUVEAU_DOCUMENT", "ACCEPTATION_DOCUMENT", "REFUS_DOCUMENT",
+                "APPLICATION_DOCUMENT", "ANNULATION_DOCUMENT", "ARCHIVAGE_DOCUMENT", "DESARCHIVAGE_DOCUMENT",
+                "MODIFICATION_DOCUMENT", "GENERATION_DOCUMENT")) {
+            service.enregistrer(5, 12, type, "Étape " + type);
+        }
+
+        verify(repository).enregistrerEtRetournerId(5, 12, "MODIFICATION", "Étape ARCHIVAGE_DOCUMENT");
+        verify(repository).enregistrerEtRetournerId(5, 12, "MODIFICATION", "Étape DESARCHIVAGE_DOCUMENT");
+    }
+
+    @Test
     void refuseLesTypesActionNonStandardises() {
         assertThrows(
                 IllegalArgumentException.class,

@@ -103,10 +103,10 @@ public class DesignationsController {
     public Map<String, Object> documents(@RequestParam(required = false) String statut,
             @RequestParam(required = false) Integer employeId, @RequestParam(required = false) String agent,
             @RequestParam(required = false) String type, @RequestParam(required = false) LocalDate du,
-            @RequestParam(required = false) LocalDate au) {
+            @RequestParam(required = false) LocalDate au, @RequestParam(required = false) String archives) {
         Integer id = employeId == null && agent != null && !agent.isBlank()
                 ? designations.agent(null, agent) : employeId;
-        List<Map<String, Object>> liste = documents.getDocuments(statut, id, type, du, au);
+        List<Map<String, Object>> liste = documents.getDocuments(statut, id, type, du, au, archives);
         return Map.of("value", liste, "Count", liste.size());
     }
 

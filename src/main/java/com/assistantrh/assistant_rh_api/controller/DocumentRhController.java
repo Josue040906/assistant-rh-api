@@ -275,13 +275,22 @@ public class DocumentRhController {
         return cycle(id, () -> documentCycleService.annulerDocument(id, acteurId, motif), "Demande annulée.");
     }
 
-    /** Un document validé ou annulé se range aux archives. */
+    /** Une demande appliquée, refusée ou annulée se range aux archives, sans perdre son statut. */
     @PutMapping("/{id:\\d+}/archiver")
     public ResponseEntity<?> archiver(
             @PathVariable Long id,
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId
     ) {
         return cycle(id, () -> documentCycleService.archiverDocument(id, acteurId), "Document archivé.");
+    }
+
+    /** Un document archivé ressort des archives, avec le statut qu'il avait. */
+    @PutMapping("/{id:\\d+}/desarchiver")
+    public ResponseEntity<?> desarchiver(
+            @PathVariable Long id,
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId
+    ) {
+        return cycle(id, () -> documentCycleService.desarchiverDocument(id, acteurId), "Document sorti des archives.");
     }
 
     /** Une étape du cycle de vie : 404 si le document n'existe pas, 400 si l'étape est refusée. */
@@ -333,8 +342,9 @@ public class DocumentRhController {
     }
 
     /**
-     * Les documents, filtrés au besoin : statut (CREE, APPLIQUE, ANNULE, ARCHIVE ou
-     * APPLICABLE), agent concerné, type (CONGE, MUTATION…), période de création du..au.
+     * Les documents, filtrés au besoin : statut (CREE, ACCEPTE, REFUSE, APPLIQUE, ANNULE,
+     * APPLICABLE ou BLOQUE), agent concerné, type (CONGE, MUTATION…), période de création
+     * du..au, archives (NON par défaut, OUI ou TOUS).
      */
     @GetMapping
     public Map<String, Object> getAllDocuments(
@@ -342,11 +352,12 @@ public class DocumentRhController {
             @RequestParam(required = false) Integer employeId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) java.time.LocalDate du,
-            @RequestParam(required = false) java.time.LocalDate au
+            @RequestParam(required = false) java.time.LocalDate au,
+            @RequestParam(required = false) String archives
     ) {
 
         List<Map<String, Object>> documents =
-                documentRhService.getDocuments(statut, employeId, type, du, au);
+                documentRhService.getDocuments(statut, employeId, type, du, au, archives);
 
         return Map.of(
                 "value", documents,

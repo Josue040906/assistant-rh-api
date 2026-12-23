@@ -87,6 +87,27 @@ class DocumentRhServiceTests {
     }
 
     @Test
+    void lesDocumentsArchivesSontAPartEtGardentLeurStatut() {
+        Map<String, Object> archive = new java.util.HashMap<>(Map.of("id", 2, "statut", "ANNULE"));
+        archive.put("archive_le", java.time.OffsetDateTime.now());
+        when(documentRhRepository.findAll()).thenReturn(List.of(
+                Map.of("id", 1, "statut", "ANNULE"), archive, Map.of("id", 3, "statut", "CREE")));
+
+        assertEquals(List.of(1, 3), ids(service.getDocuments(null, null, null, null, null)));
+        assertEquals(List.of(1), ids(service.getDocuments("ANNULE", null, null, null, null, "non")));
+        assertEquals(List.of(2), ids(service.getDocuments(null, null, null, null, null, "OUI")));
+        assertEquals(List.of(2), ids(service.getDocuments("ANNULE", null, null, null, null, "OUI")));
+        assertEquals(List.of(2), ids(service.getDocuments("ARCHIVE", null, null, null, null)));
+        assertEquals(List.of(1, 2, 3), ids(service.getDocuments(null, null, null, null, null, "tous")));
+        assertEquals("Le filtre archives vaut NON, OUI ou TOUS.", assertThrows(IllegalArgumentException.class,
+                () -> service.getDocuments(null, null, null, null, null, "peut-etre")).getMessage());
+    }
+
+    private static List<Object> ids(List<Map<String, Object>> documents) {
+        return documents.stream().map(document -> document.get("id")).toList();
+    }
+
+    @Test
     void filtreLesDocumentsParAgentTypeEtPeriodeDeCreation() {
         when(documentRhRepository.findAll()).thenReturn(List.of(
                 Map.of("id", 1, "statut", "CREE", "employe_id", 2, "type_document_code", "CONGE",

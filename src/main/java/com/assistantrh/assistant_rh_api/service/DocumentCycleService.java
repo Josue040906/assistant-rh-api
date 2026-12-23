@@ -21,7 +21,8 @@ import java.util.Optional;
  * agent du Service du Personnel l'applique — son effet est produit dans la même
  * opération, par la même action que les boutons directs. Une demande créée ou
  * acceptée peut être ANNULE (une demande acceptée, avec son motif) ; appliquée,
- * refusée ou annulée, elle se range en ARCHIVE. Ce qui empêche une demande de
+ * refusée ou annulée, elle peut se ranger aux archives, sans perdre ce statut, et
+ * en ressortir. Ce qui empêche une demande de
  * produire son effet est vérifié par DemandeApplicabiliteService, à chaque étape.
  */
 @Service
@@ -276,13 +277,30 @@ public class DocumentCycleService {
         return applicabilite.empechement(aVerifier);
     }
 
-    /** Une demande appliquée, refusée ou annulée se range aux archives. */
+    /**
+     * Une demande appliquée, refusée ou annulée se range aux archives. Son statut
+     * ne change pas : il garde l'issue de la demande, et elle peut en ressortir.
+     */
     @Transactional
     public void archiverDocument(Long id, Integer acteurId) {
         Map<String, Object> document = documentPourCycle(id);
-        changerStatut(document, "ARCHIVE", List.of("APPLIQUE", "REFUSE", "ANNULE"),
-                "Seule une demande appliquée, refusée ou annulée peut être archivée.");
+        if (document.get("archive_le") != null) {
+            throw new IllegalArgumentException("Ce document est déjà aux archives.");
+        }
+        if (!documentRhRepository.archiver(id, acteurId)) {
+            throw new IllegalArgumentException("Seule une demande appliquée, refusée ou annulée peut être archivée.");
+        }
         journaliser(document, acteurId, "ARCHIVAGE_DOCUMENT", "Archivage du document ");
+    }
+
+    /** Un document archivé ressort des archives, avec le statut qu'il avait. */
+    @Transactional
+    public void desarchiverDocument(Long id, Integer acteurId) {
+        Map<String, Object> document = documentPourCycle(id);
+        if (!documentRhRepository.desarchiver(id)) {
+            throw new IllegalArgumentException("Ce document n'est pas aux archives.");
+        }
+        journaliser(document, acteurId, "DESARCHIVAGE_DOCUMENT", "Sortie des archives du document ");
     }
 
     private void produireEffet(Map<String, Object> document, Integer acteurId, LocalDate effet) {

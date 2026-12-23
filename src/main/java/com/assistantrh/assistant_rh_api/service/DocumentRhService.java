@@ -1094,14 +1094,37 @@ public class DocumentRhService {
         return resultat;
     }
 
-    /**
-     * Les documents qui répondent à tous les filtres donnés (chacun facultatif) :
-     * statut (ou APPLICABLE), agent concerné, code du type, période de création du..au.
-     */
+    /** Les documents hors archives qui répondent aux filtres donnés. */
     public List<Map<String, Object>> getDocuments(
             String statut, Integer employeId, String typeCode, LocalDate du, LocalDate au
     ) {
-        return getDocumentsAuStatut(statut).stream()
+        return getDocuments(statut, employeId, typeCode, du, au, null);
+    }
+
+    /** Les choix du filtre des archives : hors archives (par défaut), archivés seulement, ou tous. */
+    public static final List<String> ARCHIVES = List.of("NON", "OUI", "TOUS");
+
+    /**
+     * Les documents qui répondent à tous les filtres donnés (chacun facultatif) :
+     * statut (ou APPLICABLE), agent concerné, code du type, période de création du..au,
+     * et archives : NON (par défaut, les archivés sont à part), OUI ou TOUS. Un document
+     * archivé garde son statut ; statut=ARCHIVE reste compris comme archives=OUI.
+     */
+    public List<Map<String, Object>> getDocuments(
+            String statut, Integer employeId, String typeCode, LocalDate du, LocalDate au, String archives
+    ) {
+        boolean statutArchive = statut != null && "ARCHIVE".equalsIgnoreCase(statut.trim());
+        String choix = statutArchive ? "OUI"
+                : archives == null || archives.isBlank() ? "NON" : archives.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!ARCHIVES.contains(choix)) {
+            throw new IllegalArgumentException("Le filtre archives vaut NON, OUI ou TOUS.");
+        }
+        return getDocumentsAuStatut(statutArchive ? null : statut).stream()
+                .filter(document -> switch (choix) {
+                    case "OUI" -> document.get("archive_le") != null;
+                    case "NON" -> document.get("archive_le") == null;
+                    default -> true;
+                })
                 .filter(document -> employeId == null
                         || String.valueOf(employeId).equals(String.valueOf(document.get("employe_id"))))
                 .filter(document -> typeCode == null || typeCode.isBlank()
