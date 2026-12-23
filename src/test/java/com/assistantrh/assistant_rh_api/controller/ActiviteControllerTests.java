@@ -37,6 +37,19 @@ class ActiviteControllerTests {
     }
 
     @Test
+    void laDerniereActiviteSAfficheALHeureDeSygpers() {
+        when(utilisateurs.estChefActif(1)).thenReturn(true);
+        java.time.LocalDateTime moment = java.time.LocalDateTime.of(2026, 12, 23, 1, 46);
+        when(repository.utilisateursEtActivite()).thenReturn(List.of(
+                Map.of("utilisateur_id", 4, "derniere_activite", java.sql.Timestamp.valueOf(moment))));
+
+        ResponseEntity<?> reponse = controller.utilisateurs(1);
+
+        assertEquals(moment, ((List<?>) reponse.getBody()).stream()
+                .map(compte -> ((Map<?, ?>) compte).get("derniere_activite")).findFirst().orElseThrow());
+    }
+
+    @Test
     void unAgentNeVoitPasLesActivitesDesAutres() {
         when(utilisateurs.estChefActif(2)).thenReturn(false);
 

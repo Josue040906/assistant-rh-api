@@ -113,7 +113,18 @@ public class ActiviteService {
 
     /** Les comptes et leur activité (vue du chef du Service du Personnel). */
     public List<Map<String, Object>> listerUtilisateurs() {
-        return activiteRepository.utilisateursEtActivite();
+        // La dernière activité à l'heure de SYGPERS, comme dateHeure du journal :
+        // un horodatage brut partirait en temps universel (22:46Z pour 01:46 le lendemain).
+        return activiteRepository.utilisateursEtActivite().stream()
+                .map(compte -> {
+                    if (!(compte.get("derniere_activite") instanceof java.sql.Timestamp moment)) {
+                        return compte;
+                    }
+                    Map<String, Object> local = new java.util.LinkedHashMap<>(compte);
+                    local.put("derniere_activite", moment.toLocalDateTime());
+                    return local;
+                })
+                .toList();
     }
 
     /**
