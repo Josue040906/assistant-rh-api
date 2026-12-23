@@ -128,8 +128,12 @@ class ProfilAgentServiceTests {
                 ))
         );
 
+        when(utilisateurRepository.roleDe(7)).thenReturn(java.util.Optional.of("SPERS_CHEF"));
+
         ProfilAgentPersonnelDto profile = service.obtenirMonProfilAgent(7);
 
+        // Le rôle du compte : Band'IAkam ne propose que les outils permis à ce rôle.
+        assertEquals("SPERS_CHEF", profile.role());
         assertEquals("AG-19", profile.matricule());
         assertEquals("RAKOTO", profile.nom());
         assertEquals("Mialy", profile.prenom());

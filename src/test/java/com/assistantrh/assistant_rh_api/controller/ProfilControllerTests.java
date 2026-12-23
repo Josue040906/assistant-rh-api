@@ -45,7 +45,8 @@ class ProfilControllerTests {
                                 "Licence", "Droit", "Université de Fianarantsoa",
                                 LocalDate.parse("2016-07-01"), "Bien", true)),
                         java.util.Map.of("competences", List.of("Rédaction juridique")),
-                        List.of(java.util.Map.of("niveau", "SERVICE", "structure", "Service du Personnel"))
+                        List.of(java.util.Map.of("niveau", "SERVICE", "structure", "Service du Personnel")),
+                        "SPERS_AGENT"
                 )
         );
 

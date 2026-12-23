@@ -225,7 +225,8 @@ public class ProfilAgentService {
                                 d.get("principal") instanceof Boolean principal ? principal : null))
                         .toList(),
                 competencesEtFormations(employeId),
-                chefs(employeId)
+                chefs(employeId),
+                utilisateurRepository.roleDe(utilisateurId).orElse(null)
         );
     }
 

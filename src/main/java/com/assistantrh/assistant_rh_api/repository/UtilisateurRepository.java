@@ -243,6 +243,12 @@ public class UtilisateurRepository {
         return Boolean.TRUE.equals(resultat);
     }
 
+    /** Le rôle du compte (SPERS_CHEF, SPERS_AGENT…), vide si le compte n'existe pas. */
+    public java.util.Optional<String> roleDe(int utilisateurId) {
+        return jdbcTemplate.queryForList("SELECT role FROM utilisateur WHERE id = ?", String.class, utilisateurId)
+                .stream().findFirst();
+    }
+
     /**
      * Vérifie qu'un utilisateur actif est autorisé à utiliser SYGPERS.
      *

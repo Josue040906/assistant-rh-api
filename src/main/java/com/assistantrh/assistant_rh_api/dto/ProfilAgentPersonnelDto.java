@@ -20,7 +20,9 @@ public record ProfilAgentPersonnelDto(
         List<EtapeCarriere> parcoursCarriere,
         List<Diplome> diplomes,
         Map<String, Object> competencesEtFormations,
-        List<Map<String, Object>> chefs
+        List<Map<String, Object>> chefs,
+        // Le rôle du compte connecté : SPERS_CHEF (chef du Service du Personnel) ou SPERS_AGENT.
+        String role
 ) {
     public ProfilAgentPersonnelDto {
         parcoursCarriere = List.copyOf(parcoursCarriere);
