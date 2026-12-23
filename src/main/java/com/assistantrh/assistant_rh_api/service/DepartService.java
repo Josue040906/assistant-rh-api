@@ -23,6 +23,12 @@ public class DepartService {
 
     static final Set<String> MOTIFS = Set.of("DEMISSION", "FIN_CONTRAT", "DETACHEMENT", "DISPONIBILITE",
             "DECES", "LICENCIEMENT");
+
+    /** Le motif d'un départ en clair (RETRAITE : la retraite s'inscrit aussi parmi les départs). */
+    public static final Map<String, String> LIBELLES_MOTIFS = Map.of(
+            "DEMISSION", "démission", "FIN_CONTRAT", "fin de contrat", "DETACHEMENT", "détachement",
+            "DISPONIBILITE", "mise en disponibilité", "LICENCIEMENT", "licenciement", "DECES", "décès",
+            "RETRAITE", "retraite");
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final DepartRepository repository;

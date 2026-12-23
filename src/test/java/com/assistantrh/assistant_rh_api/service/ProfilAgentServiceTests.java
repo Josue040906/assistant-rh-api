@@ -60,6 +60,34 @@ class ProfilAgentServiceTests {
     }
 
     @Test
+    void leProfilDUnAgentPartiDitSonDepartEtSonMotif() {
+        when(employeRepository.findExactProfileMatches("SPERS-009")).thenReturn(List.of(
+                Map.of("id", 9, "matricule", "SPERS-009", "nom", "RABE", "prenom", "Fidy")));
+        when(employeRepository.findById(9)).thenReturn(Optional.of(Map.of(
+                "date_depart", Date.valueOf("2026-12-01"), "motif_depart", "DEMISSION")));
+
+        Map<?, ?> situation = (Map<?, ?>) service.obtenirProfilAgent("SPERS-009").orElseThrow()
+                .get("situationProfessionnelle");
+
+        assertEquals(false, situation.get("enActivite"));
+        assertEquals(Date.valueOf("2026-12-01"), situation.get("dateDepart"));
+        assertEquals("démission", situation.get("motifDepart"));
+    }
+
+    @Test
+    void leProfilDUnAgentEnActiviteNeParlePasDeDepart() {
+        when(employeRepository.findExactProfileMatches("SPERS-010")).thenReturn(List.of(
+                Map.of("id", 10, "matricule", "SPERS-010", "nom", "RASOA", "prenom", "Mialy")));
+        when(employeRepository.findById(10)).thenReturn(Optional.of(Map.of("matricule", "SPERS-010")));
+
+        Map<?, ?> situation = (Map<?, ?>) service.obtenirProfilAgent("SPERS-010").orElseThrow()
+                .get("situationProfessionnelle");
+
+        assertEquals(true, situation.get("enActivite"));
+        assertEquals(null, situation.get("motifDepart"));
+    }
+
+    @Test
     void identiteSansCorrespondanceExacteNeDonneAucunProfil() {
         when(employeRepository.findExactProfileMatches("Jea")).thenReturn(List.of());
 

@@ -135,6 +135,12 @@ public class ProfilAgentService {
         situationProfessionnelle.put("parcours", details.get("parcours_libelle"));
         situationProfessionnelle.put("indice", details.get("indice"));
         situationProfessionnelle.put("dateRetraite", details.get("date_retraite"));
+        // Un agent parti (retraite, démission, décès…) reste au dossier : le profil le dit.
+        Object motifDepart = details.get("motif_depart");
+        situationProfessionnelle.put("enActivite", details.get("date_depart") == null && details.get("date_retraite") == null);
+        situationProfessionnelle.put("dateDepart", details.get("date_depart"));
+        situationProfessionnelle.put("motifDepart", motifDepart == null ? null
+                : DepartService.LIBELLES_MOTIFS.getOrDefault(String.valueOf(motifDepart), String.valueOf(motifDepart)));
         situationProfessionnelle.put("enCongeJusquau", details.get("en_conge_jusquau"));
         situationProfessionnelle.put("dateDebutSituation", details.get("carriere_date_debut"));
         situationProfessionnelle.put("poste", details.get("poste"));
