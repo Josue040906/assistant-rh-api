@@ -23,7 +23,6 @@ public class EmployeController {
     private final EmployeService employeService;
     private final AffectationService affectationService;
     private final IdempotenceService idempotenceService;
-    private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
     private final com.assistantrh.assistant_rh_api.service.ResponsableService responsables;
     private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
 
@@ -31,7 +30,6 @@ public class EmployeController {
             EmployeService employeService,
             AffectationService affectationService,
             IdempotenceService idempotenceService,
-            com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes,
             com.assistantrh.assistant_rh_api.service.ResponsableService responsables,
             com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions
     ) {
@@ -39,7 +37,6 @@ public class EmployeController {
         this.employeService = employeService;
         this.affectationService = affectationService;
         this.idempotenceService = idempotenceService;
-        this.demandesOuvertes = demandesOuvertes;
         this.responsables = responsables;
     }
 
@@ -163,7 +160,6 @@ public class EmployeController {
             Integer authenticatedUserId,
             @RequestBody AffectationUpdateRequest request
     ) {
-        demandesOuvertes.verifierAucune(id, "MUTATION");
         String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request.signataire());
         Map<String, Object> donnees = new java.util.HashMap<>();
         donnees.put("posteId", request.posteId());

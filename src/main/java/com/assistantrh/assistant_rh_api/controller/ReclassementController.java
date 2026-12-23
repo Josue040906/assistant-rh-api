@@ -13,14 +13,11 @@ public class ReclassementController {
 
     private final ReclassementService reclassementService;
     private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
-    private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
 
     public ReclassementController(ReclassementService reclassementService,
-                                  com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions,
-                                  com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes) {
+                                  com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions) {
         this.reclassementService = reclassementService;
         this.decisions = decisions;
-        this.demandesOuvertes = demandesOuvertes;
     }
 
     @GetMapping("/api/carrieres/employes/{id:\\d+}/reclassement")
@@ -42,8 +39,6 @@ public class ReclassementController {
             Integer acteurId,
             @RequestBody(required = false) DateEffetRequest request
     ) {
-        // Une demande de reclassement en cours passe par sa réponse, jamais une décision en double.
-        demandesOuvertes.verifierAucune(id, "RECLASSEMENT");
         String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(
                 request == null ? null : request.signataire());
         return decisions.decider("RECLASSEMENT", id, acteurId, request == null ? null : request.dateEffet(),

@@ -975,20 +975,6 @@ public class DocumentRhRepository {
     }
 
     /**
-     * La demande encore ouverte (sans réponse ou acceptée) de cet agent pour
-     * cette opération, la plus ancienne d'abord.
-     */
-    public Optional<Map<String, Object>> demandeOuverte(Integer employeId, String typeCode) {
-        return jdbcTemplate.queryForList("""
-                SELECT d.id, d.reference_document, d.statut
-                FROM document d JOIN type_document td ON td.id = d.type_document_id
-                WHERE d.employe_id = ? AND td.code = ? AND d.statut IN ('CREE', 'ACCEPTE')
-                ORDER BY d.date_creation, d.id
-                LIMIT 1
-                """, employeId, typeCode).stream().findFirst();
-    }
-
-    /**
      * Une autre demande encore ouverte (sans réponse ou acceptée) de cet agent pour
      * la même opération, plus ancienne que documentId (toutes, à la création) ;
      * pour un congé, seulement si ses dates chevauchent [debut, fin]. Sa référence.

@@ -26,8 +26,11 @@ class DemandeApplicabiliteServiceTests {
     private final AffectationService affectation = mock(AffectationService.class);
     private final CongeService conges = mock(CongeService.class);
     private final TitularisationService titularisation = mock(TitularisationService.class);
+    private final com.assistantrh.assistant_rh_api.repository.OperationsEngageesRepository engagees =
+            mock(com.assistantrh.assistant_rh_api.repository.OperationsEngageesRepository.class);
     private final DemandeApplicabiliteService service = new DemandeApplicabiliteService(
-            situations, affectations, retraites, documents, affectation, conges, titularisation);
+            situations, affectations, retraites, documents, affectation, conges, titularisation,
+            new ConcurrenceOperations(engagees));
 
     private final LocalDate demain = LocalDate.now().plusDays(1);
 
@@ -132,8 +135,8 @@ class DemandeApplicabiliteServiceTests {
 
     @Test
     void uneDeuxiemeDemandeDeLaMemeOperationEstEnDouble() {
-        when(documents.demandeOuverteEnDouble(42, "AVANCEMENT", null, null, null))
-                .thenReturn(Optional.of("DOC-2026-00009"));
+        when(engagees.deLAgent(42)).thenReturn(java.util.List.of(Map.of("nature", "DEMANDE", "id", 9L,
+                "operation", "AVANCEMENT", "reference", "DOC-2026-00009", "statut", "CREE")));
 
         assertEquals(Optional.of("La demande DOC-2026-00009 est déjà en cours pour cette opération : traitez-la ou annulez-la."),
                 service.empechement("AVANCEMENT", 42, Map.of("situationActuelle", Map.of("echelonId", 4)), demain, null));

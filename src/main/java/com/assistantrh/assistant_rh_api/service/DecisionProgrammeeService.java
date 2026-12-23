@@ -44,19 +44,10 @@ public class DecisionProgrammeeService {
     /** Départs qui constatent un fait : leur date peut être passée (un décès ne se programme pas). */
     public static final Set<String> DEPARTS_CONSTATES = Set.of("DECES", "DEMISSION", "FIN_CONTRAT");
 
-    private static final Map<String, String> LIBELLES = Map.of(
-            "AVANCEMENT", "L'avancement d'échelon",
-            "TITULARISATION", "La titularisation",
-            "RECLASSEMENT", "Le reclassement",
-            "MUTATION", "La mutation",
-            "RETRAITE", "Le départ à la retraite",
-            "DEPART", "Le départ");
-
-    /** Opérations au féminin, pour accorder « programmé » et « annulé ». */
-    private static final Set<String> FEMININS = Set.of("TITULARISATION", "MUTATION");
+    private static final Map<String, String> LIBELLES = ConcurrenceOperations.DECISIONS;
 
     private static String accord(String typeCode, String participe) {
-        return FEMININS.contains(typeCode) ? participe + "e" : participe;
+        return ConcurrenceOperations.accord(typeCode, participe);
     }
 
     private final DecisionProgrammeeRepository repository;
@@ -72,6 +63,7 @@ public class DecisionProgrammeeService {
     private final RetraiteService retraiteService;
     private final DepartService departService;
     private final DocumentCycleService documentCycleService;
+    private final ConcurrenceOperations concurrence;
     private final TransactionTemplate transaction;
     private final ZoneId zone;
 
@@ -89,6 +81,7 @@ public class DecisionProgrammeeService {
             RetraiteService retraiteService,
             DepartService departService,
             DocumentCycleService documentCycleService,
+            ConcurrenceOperations concurrence,
             PlatformTransactionManager transactionManager,
             @org.springframework.beans.factory.annotation.Value("${notifications.zone:Indian/Antananarivo}") String zone
     ) {
@@ -105,6 +98,7 @@ public class DecisionProgrammeeService {
         this.retraiteService = retraiteService;
         this.departService = departService;
         this.documentCycleService = documentCycleService;
+        this.concurrence = concurrence;
         this.transaction = new TransactionTemplate(transactionManager);
         this.zone = ZoneId.of(zone);
     }
@@ -134,11 +128,9 @@ public class DecisionProgrammeeService {
         if (employeId == null || employeId <= 0) {
             throw new IllegalArgumentException("L'identifiant de l'agent est invalide.");
         }
-        repository.programmee(employeId, typeCode).ifPresent(deja -> {
-            String type = String.valueOf(deja.get("type_code"));
-            throw new IllegalArgumentException(LIBELLES.getOrDefault(type, "Une décision")
-                    + " de cet agent est déjà " + accord(type, "programmé") + " au " + jourDe(deja.get("date_effet"))
-                    + " : annulez cette décision programmée avant d'en enregistrer une autre.");
+        // Une opération déjà engagée (demande ouverte, décision programmée) la gèle ou la porte déjà.
+        concurrence.pourDecision(employeId, typeCode).ifPresent(raison -> {
+            throw new IllegalArgumentException(raison);
         });
         if (!effet.isAfter(jour)) {
             return appliquerAujourdhui.get();
@@ -184,6 +176,9 @@ public class DecisionProgrammeeService {
             throw new IllegalArgumentException("Un décès se constate : sa date ne peut pas être future.");
         }
         if (DEPARTS_CONSTATES.contains(code) && dateDepart.isBefore(jour)) {
+            concurrence.pourDecision(employeId, "DEPART").ifPresent(raison -> {
+                throw new IllegalArgumentException(raison);
+            });
             return departService.enregistrer(employeId, acteurId, dateDepart, code, signataire, observation);
         }
         String reference = DecisionSignee.texte(signataire);

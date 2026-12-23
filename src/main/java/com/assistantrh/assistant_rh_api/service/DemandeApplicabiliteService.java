@@ -35,6 +35,7 @@ public class DemandeApplicabiliteService {
     private final AffectationService affectationService;
     private final CongeService congeService;
     private final TitularisationService titularisationService;
+    private final ConcurrenceOperations concurrence;
 
     public DemandeApplicabiliteService(
             SituationCarriereRepository situationRepository,
@@ -43,7 +44,8 @@ public class DemandeApplicabiliteService {
             DocumentRhRepository documentRhRepository,
             AffectationService affectationService,
             CongeService congeService,
-            TitularisationService titularisationService
+            TitularisationService titularisationService,
+            ConcurrenceOperations concurrence
     ) {
         this.situationRepository = situationRepository;
         this.affectationRepository = affectationRepository;
@@ -52,15 +54,7 @@ public class DemandeApplicabiliteService {
         this.affectationService = affectationService;
         this.congeService = congeService;
         this.titularisationService = titularisationService;
-    }
-
-    private com.assistantrh.assistant_rh_api.repository.DecisionProgrammeeRepository decisionsProgrammees;
-
-    /** Les décisions déjà programmées : une demande ne double pas une décision qui attend son jour. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setDecisionsProgrammees(
-            com.assistantrh.assistant_rh_api.repository.DecisionProgrammeeRepository decisionsProgrammees) {
-        this.decisionsProgrammees = decisionsProgrammees;
+        this.concurrence = concurrence;
     }
 
     private ReclassementService reclassementService;
@@ -108,19 +102,14 @@ public class DemandeApplicabiliteService {
             return Optional.of("L'agent a quitté le service" + (jour == null ? "" : " le " + jour.format(JOUR))
                     + " (" + motif + ").");
         }
-        Optional<String> double_ = demandeEnDouble(typeCode, employeId, donnees, documentId);
-        if (double_.isPresent()) {
-            return double_;
+        // Ce qui est déjà engagé pour l'agent : la même opération en double, ou une autre qui la gèle.
+        Optional<String> gel = concurrence.pourDemande(employeId, typeCode, documentId);
+        if (gel.isPresent()) {
+            return gel;
         }
-        if (decisionsProgrammees != null
-                && java.util.Set.of("AVANCEMENT", "TITULARISATION", "RECLASSEMENT", "MUTATION", "RETRAITE").contains(typeCode)) {
-            Optional<Map<String, Object>> programmee = decisionsProgrammees.programmee(employeId, typeCode);
-            if (programmee.isPresent()) {
-                Object jour = programmee.get().get("date_effet");
-                return Optional.of("Une décision est déjà programmée pour cette opération"
-                        + (jour instanceof java.sql.Date sql ? " au " + sql.toLocalDate().format(JOUR) : "")
-                        + " : annulez-la d'abord si elle ne vaut plus.");
-            }
+        Optional<String> congeEnDouble = congeEnDouble(typeCode, employeId, donnees, documentId);
+        if (congeEnDouble.isPresent()) {
+            return congeEnDouble;
         }
         return switch (typeCode) {
             case "AVANCEMENT" -> empechementSurLaSituation(employeId, donnees, dateEffet, "de l'échelon actuel");
@@ -134,23 +123,19 @@ public class DemandeApplicabiliteService {
     }
 
     /**
-     * Une seule demande ouverte par opération : la plus ancienne vaut, une demande
-     * plus récente de la même opération (pour un congé : sur les mêmes jours) est en double.
+     * Deux demandes de congé ne s'excluent que par leurs jours : la plus ancienne vaut,
+     * une demande plus récente sur une partie des mêmes jours est en double.
      */
-    private Optional<String> demandeEnDouble(String typeCode, Integer employeId, Map<String, Object> donnees,
-                                             Long documentId) {
-        if (!java.util.Set.of("AVANCEMENT", "TITULARISATION", "RECLASSEMENT", "MUTATION", "RETRAITE", "CONGE").contains(typeCode)) {
-            return Optional.empty();
-        }
+    private Optional<String> congeEnDouble(String typeCode, Integer employeId, Map<String, Object> donnees,
+                                           Long documentId) {
         LocalDate debut = date(donnees.get("dateDebut"));
         LocalDate fin = date(donnees.get("dateFin"));
-        if ("CONGE".equals(typeCode) && (debut == null || fin == null)) {
+        if (!"CONGE".equals(typeCode) || debut == null || fin == null) {
             return Optional.empty();
         }
         return documentRhRepository.demandeOuverteEnDouble(employeId, typeCode, documentId, debut, fin)
-                .map(reference -> "CONGE".equals(typeCode)
-                        ? "La demande de congé " + reference + ", encore en cours, couvre déjà une partie de ces jours."
-                        : "La demande " + reference + " est déjà en cours pour cette opération : traitez-la ou annulez-la.");
+                .map(reference -> "La demande de congé " + reference
+                        + ", encore en cours, couvre déjà une partie de ces jours.");
     }
 
     /** Le poste et le service qu'une demande de mutation vise. */

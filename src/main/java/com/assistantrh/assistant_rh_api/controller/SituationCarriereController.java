@@ -17,7 +17,6 @@ public class SituationCarriereController {
     private final com.assistantrh.assistant_rh_api.service.CongeService congeService;
     private final com.assistantrh.assistant_rh_api.service.TitularisationService titularisationService;
     private final com.assistantrh.assistant_rh_api.service.SimulationCarriereService simulationService;
-    private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
     private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
 
     public SituationCarriereController(
@@ -26,12 +25,10 @@ public class SituationCarriereController {
             com.assistantrh.assistant_rh_api.service.CongeService congeService,
             com.assistantrh.assistant_rh_api.service.TitularisationService titularisationService,
             com.assistantrh.assistant_rh_api.service.SimulationCarriereService simulationService,
-            com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes,
             com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions
     ) {
         this.decisions = decisions;
         this.simulationService = simulationService;
-        this.demandesOuvertes = demandesOuvertes;
         this.titularisationService = titularisationService;
         this.situationCarriereService = situationCarriereService;
         this.retraiteService = retraiteService;
@@ -95,7 +92,6 @@ public class SituationCarriereController {
         try {
             LocalDate date = corps.get("dateEffet") == null
                     ? LocalDate.now() : LocalDate.parse(corps.get("dateEffet").toString());
-            demandesOuvertes.verifierAucune(id, "TITULARISATION");
             String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(texte(corps.get("signataire")));
             return ResponseEntity.ok(decisions.decider("TITULARISATION", id, acteurId, date, reference, Map.of(),
                     () -> titularisationService.titulariser(id, acteurId, decisions.aujourdhui(), reference)));
@@ -158,7 +154,6 @@ public class SituationCarriereController {
     ) {
         try {
             LocalDate date = corps.get("dateEffet") == null ? LocalDate.now() : LocalDate.parse(corps.get("dateEffet"));
-            demandesOuvertes.verifierAucune(id, "RETRAITE");
             String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(corps.get("signataire"));
             return ResponseEntity.ok(decisions.decider("RETRAITE", id, acteurId, date, reference, Map.of(),
                     () -> retraiteService.prendreRetraite(id, acteurId, decisions.aujourdhui(), reference)));

@@ -19,13 +19,9 @@ public class DepartController {
 
     private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
 
-    private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
-
-    public DepartController(DepartService departs, com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions,
-                            com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes) {
+    public DepartController(DepartService departs, com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions) {
         this.departs = departs;
         this.decisions = decisions;
-        this.demandesOuvertes = demandesOuvertes;
     }
 
     @PostMapping("/api/employes/{id:\\d+}/depart")
@@ -34,7 +30,6 @@ public class DepartController {
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId,
             @RequestBody DepartRequest requete
     ) {
-        demandesOuvertes.verifierAucune(id, "DEPART");
         return decisions.deciderDepart(id, acteurId, requete.dateDepart(), requete.motif(), requete.signataire(),
                 requete.observation());
     }

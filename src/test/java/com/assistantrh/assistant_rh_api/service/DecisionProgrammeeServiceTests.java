@@ -49,17 +49,19 @@ class DecisionProgrammeeServiceTests {
     private final DepartService departService = mock(DepartService.class);
     private final DocumentCycleService cycle = mock(DocumentCycleService.class);
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+    private final com.assistantrh.assistant_rh_api.repository.OperationsEngageesRepository engagees =
+            mock(com.assistantrh.assistant_rh_api.repository.OperationsEngageesRepository.class);
 
     private final DecisionProgrammeeService service = new DecisionProgrammeeService(repository, utilisateurs,
             documents, retraites, departs, activites, avancements, titularisations, reclassements, affectations,
-            retraiteService, departService, cycle, transactions, "Indian/Antananarivo");
+            retraiteService, departService, cycle, new ConcurrenceOperations(engagees), transactions,
+            "Indian/Antananarivo");
 
     private final LocalDate aujourdhui = LocalDate.now(ZoneId.of("Indian/Antananarivo"));
 
     @BeforeEach
     void preparer() {
         when(utilisateurs.estAgentSpersActif(5)).thenReturn(true);
-        when(repository.programmee(anyInt(), anyString())).thenReturn(Optional.empty());
         when(transactions.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
     }
 
@@ -115,8 +117,9 @@ class DecisionProgrammeeServiceTests {
 
     @Test
     void uneSecondeDecisionDeLaMemeOperationEstRefusee() {
-        when(repository.programmee(42, "MUTATION")).thenReturn(Optional.of(Map.of(
-                "type_code", "MUTATION", "date_effet", Date.valueOf(aujourdhui.plusDays(9)))));
+        when(engagees.deLAgent(42)).thenReturn(java.util.List.of(Map.of("nature", "DECISION", "id", 3L,
+                "operation", "MUTATION", "reference", "Décision signée par Y", "statut", "PROGRAMMEE",
+                "date_effet", Date.valueOf(aujourdhui.plusDays(9)))));
 
         assertTrue(assertThrows(IllegalArgumentException.class, () -> service.decider("MUTATION", 42, 5,
                 aujourdhui.plusDays(30), "Décision signée par X", Map.of("posteId", 1, "serviceId", 2), Map::of))

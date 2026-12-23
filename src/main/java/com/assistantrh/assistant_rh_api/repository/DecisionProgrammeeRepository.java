@@ -66,17 +66,6 @@ public class DecisionProgrammeeRepository {
         return id == null ? 0 : id;
     }
 
-    /** La décision programmée de cette opération (ou d'un départ, pour RETRAITE et DEPART). */
-    public Optional<Map<String, Object>> programmee(Integer employeId, String typeCode) {
-        boolean depart = "RETRAITE".equals(typeCode) || "DEPART".equals(typeCode);
-        return jdbcTemplate.queryForList(COLONNES + """
-                WHERE dp.employe_id = ? AND dp.statut = 'PROGRAMMEE'
-                  AND (dp.type_code = ? OR (? AND dp.type_code IN ('RETRAITE', 'DEPART')))
-                ORDER BY dp.date_effet
-                LIMIT 1
-                """, employeId, typeCode, depart).stream().findFirst().map(this::lire);
-    }
-
     public Optional<Map<String, Object>> trouver(long id) {
         return jdbcTemplate.queryForList(COLONNES + " WHERE dp.id = ?", id)
                 .stream().findFirst().map(this::lire);

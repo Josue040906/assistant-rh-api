@@ -12,15 +12,12 @@ import java.util.Map;
 public class AvancementController {
 
     private final AvancementService avancementService;
-    private final com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes;
 
     private final com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions;
 
     public AvancementController(AvancementService avancementService,
-                                com.assistantrh.assistant_rh_api.service.DemandesOuvertes demandesOuvertes,
                                 com.assistantrh.assistant_rh_api.service.DecisionProgrammeeService decisions) {
         this.avancementService = avancementService;
-        this.demandesOuvertes = demandesOuvertes;
         this.decisions = decisions;
     }
 
@@ -42,7 +39,6 @@ public class AvancementController {
             Integer acteurId,
             @RequestBody DateEffetRequest request
     ) {
-        demandesOuvertes.verifierAucune(id, "AVANCEMENT");
         String reference = com.assistantrh.assistant_rh_api.service.DecisionSignee.texte(request.signataire());
         return decisions.decider("AVANCEMENT", id, acteurId, request.dateEffet(), reference, Map.of(),
                 () -> avancementService.confirmer(id, acteurId, decisions.aujourdhui(), reference));
