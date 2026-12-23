@@ -66,6 +66,19 @@ class DecisionProgrammeeServiceTests {
     }
 
     @Test
+    void listeLesDecisionsProgrammeesDUnePeriode() {
+        LocalDate du = LocalDate.of(2027, 1, 1);
+        LocalDate au = LocalDate.of(2027, 3, 31);
+        List<Map<String, Object>> liste = List.of(Map.of("id", 4L, "operation", "Avancement d'échelon"));
+        when(repository.programmees(null, du, au)).thenReturn(liste);
+
+        assertEquals(liste, service.programmees(null, du, au));
+        assertEquals("La fin de la période précède son début.", assertThrows(IllegalArgumentException.class,
+                () -> service.programmees(8, au, du)).getMessage());
+        verify(repository, never()).programmees(eq(8), any(), any());
+    }
+
+    @Test
     void uneDateDEffetPasseeEstRefusee() {
         AtomicBoolean applique = new AtomicBoolean();
 

@@ -1,5 +1,6 @@
 package com.assistantrh.assistant_rh_api.controller;
 
+import com.assistantrh.assistant_rh_api.service.CongeService;
 import com.assistantrh.assistant_rh_api.service.Designations;
 import com.assistantrh.assistant_rh_api.service.DocumentRhService;
 import com.assistantrh.assistant_rh_api.service.ExigencePosteService;
@@ -34,11 +35,13 @@ public class DesignationsController {
     private final TitularisationService titularisation;
     private final DocumentRhService documents;
     private final ReclassementService reclassement;
+    private final CongeService conges;
 
     public DesignationsController(Designations designations, ExigencePosteService exigences, PosteService postes,
             SimulationCarriereService simulation, TitularisationService titularisation, DocumentRhService documents,
-            ReclassementService reclassement) {
+            ReclassementService reclassement, CongeService conges) {
         this.reclassement = reclassement;
+        this.conges = conges;
         this.designations = designations;
         this.exigences = exigences;
         this.postes = postes;
@@ -96,6 +99,19 @@ public class DesignationsController {
             @RequestParam(required = false) String agent,
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId) {
         return reclassement.proposer(designations.agent(agentId, agent), acteurId);
+    }
+
+    /**
+     * Les congés d'un agent : acquis, pris, réservés et solde de l'année, congé en
+     * cours, congés de l'année, et l'historique de tous ses congés commencés.
+     */
+    @GetMapping("/api/carrieres/conges")
+    public Map<String, Object> conges(@RequestParam(required = false) Integer agentId,
+            @RequestParam(required = false) String agent) {
+        Integer id = designations.agent(agentId, agent);
+        Map<String, Object> reponse = new LinkedHashMap<>(conges.analyser(id, null));
+        reponse.put("historique", conges.historique(id));
+        return reponse;
     }
 
     /** Les documents RH, au besoin ceux d'un agent désigné par son nom ou son matricule. */

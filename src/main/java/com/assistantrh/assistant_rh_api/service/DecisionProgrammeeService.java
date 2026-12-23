@@ -231,6 +231,14 @@ public class DecisionProgrammeeService {
         return repository.pourAgent(employeId);
     }
 
+    /** Les décisions encore programmées, d'un agent ou de tous, dans une période facultative. */
+    public List<Map<String, Object>> programmees(Integer employeId, LocalDate du, LocalDate au) {
+        if (du != null && au != null && au.isBefore(du)) {
+            throw new IllegalArgumentException("La fin de la période précède son début.");
+        }
+        return repository.programmees(employeId, du, au);
+    }
+
     /** Annule une décision encore programmée : elle ne s'appliquera pas. */
     public Map<String, Object> annuler(long id, Integer acteurId, String motif) {
         verifierActeur(acteurId);

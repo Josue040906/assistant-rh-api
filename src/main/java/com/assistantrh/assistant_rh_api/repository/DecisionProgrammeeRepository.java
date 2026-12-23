@@ -80,6 +80,28 @@ public class DecisionProgrammeeRepository {
                 """, employeId).stream().map(this::lire).toList();
     }
 
+    /**
+     * Les décisions encore programmées, de l'agent donné ou de tous, dont le jour
+     * d'effet est dans la période (bornes incluses, chacune facultative) ; les plus
+     * proches d'abord, avec le libellé de l'opération.
+     */
+    public List<Map<String, Object>> programmees(Integer employeId, LocalDate du, LocalDate au) {
+        String colonnes = COLONNES.replace("FROM decision_programmee dp",
+                ", " + LIBELLE + " AS operation\n            FROM decision_programmee dp");
+        return jdbcTemplate.queryForList(colonnes + """
+                WHERE dp.statut = 'PROGRAMMEE'
+                  AND (?::integer IS NULL OR dp.employe_id = ?)
+                  AND (?::date IS NULL OR dp.date_effet >= ?)
+                  AND (?::date IS NULL OR dp.date_effet <= ?)
+                ORDER BY dp.date_effet, dp.id
+                """, employeId, employeId, jour(du), jour(du), jour(au), jour(au))
+                .stream().map(this::lire).toList();
+    }
+
+    private static Date jour(LocalDate date) {
+        return date == null ? null : Date.valueOf(date);
+    }
+
     /** Les décisions programmées dont le jour d'effet est arrivé. */
     public List<Map<String, Object>> aEcheance(LocalDate jour) {
         return jdbcTemplate.queryForList(COLONNES + """
