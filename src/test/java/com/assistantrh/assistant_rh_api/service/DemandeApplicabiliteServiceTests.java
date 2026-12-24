@@ -155,6 +155,35 @@ class DemandeApplicabiliteServiceTests {
     }
 
     @Test
+    void unCongeACachevalSurDeuxAnneesEstEmpecheDesLaDemande() {
+        String attendu = "Un congé ne peut pas chevaucher deux années : les droits repartent à zéro"
+                + " au 1er janvier. Faites deux demandes, une par année.";
+        Map<String, Object> dates = Map.of("dateDebut", "2027-12-30", "dateFin", "2028-01-02");
+
+        assertEquals(Optional.of(attendu), service.empechement("CONGE", 42, dates, LocalDate.of(2027, 12, 30), null));
+        assertEquals(Optional.of(attendu), service.empechement("CONGE", 42, dates, LocalDate.of(2027, 12, 30), 9L));
+    }
+
+    @Test
+    void uneNouvelleDemandeDeCongeNeCommencePasDansLePasse() {
+        LocalDate avantHier = LocalDate.now().minusDays(2);
+
+        assertEquals(Optional.of("Le congé ne peut pas commencer dans le passé ("
+                        + avantHier.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + ") : choisissez aujourd'hui ou une date à venir."),
+                service.empechement("CONGE", 42,
+                        Map.of("dateDebut", avantHier.toString(), "dateFin", avantHier.toString()), avantHier, null));
+    }
+
+    @Test
+    void uneNouvelleDemandeDeRetraiteTropTotEstRefuseeAvecLaDatePossible() {
+        when(documents.dateRetraitePossible(42)).thenReturn(Optional.of(LocalDate.of(2042, 12, 12)));
+
+        assertEquals(Optional.of("La durée de service exigée sera atteinte le 12/12/2042 : le départ ne peut pas la précéder."),
+                service.empechement("RETRAITE", 42, Map.of(), LocalDate.of(2027, 1, 31), null));
+    }
+
+    @Test
     void uneRetraiteNePeutPasPrecederLaDureeDeServiceExigee() {
         when(documents.dateRetraitePossible(42)).thenReturn(Optional.of(LocalDate.of(2027, 3, 1)));
 

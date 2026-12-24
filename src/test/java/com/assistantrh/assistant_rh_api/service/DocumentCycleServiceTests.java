@@ -151,6 +151,16 @@ class DocumentCycleServiceTests {
     }
 
     @Test
+    void unCongeDejaCommenceNePeutPlusEtreAccepte() {
+        demande("CONGE", "CREE", 5, hier, Map.of("dateDebut", hier.toString(), "dateFin", hier.toString()));
+
+        assertTrue(assertThrows(IllegalArgumentException.class,
+                () -> service.deciderDocument(9L, 5, true, "Le Directeur", hier, null, null)).getMessage()
+                .contains("l'accord se saisit au plus tard le premier jour du congé"));
+        verify(documents, never()).enregistrerDecision(anyLong(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void uneDemandeDontLaDateEstPasseeExigeUneDateAccordee() {
         demande("AVANCEMENT", "CREE", 5, hier, Map.of());
 

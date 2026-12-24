@@ -317,6 +317,15 @@ public class DemandeApplicabiliteService {
         if (debut == null || fin == null) {
             return Optional.of("Cette demande de congé ne précise pas ses dates.");
         }
+        if (debut.getYear() != fin.getYear()) {
+            return Optional.of("Un congé ne peut pas chevaucher deux années : les droits repartent à zéro"
+                    + " au 1er janvier. Faites deux demandes, une par année.");
+        }
+        // Une nouvelle demande ne peut pas commencer dans le passé (l'accord se saisit au plus tard le premier jour).
+        if (documentId == null && debut.isBefore(LocalDate.now())) {
+            return Optional.of("Le congé ne peut pas commencer dans le passé (" + debut.format(JOUR)
+                    + ") : choisissez aujourd'hui ou une date à venir.");
+        }
         Optional<String> conflit = documentRhRepository.congeEnConflit(employeId, debut, fin, documentId);
         if (conflit.isPresent()) {
             return Optional.of("L'agent a déjà un congé " + conflit.get() + " sur ces dates.");

@@ -1083,15 +1083,15 @@ class DocumentRhServiceTests {
     }
 
     @Test
-    void uneRetraiteNeDevientApplicableQuApresLaDureeDeServiceExigee() {
+    void uneRetraiteGardeLaDateDeDepartDemandeeSansLaDeplacer() {
+        // Un départ trop tôt n'est plus déplacé en silence : la vérification commune le refuse.
         preparerCreationType("RETRAITE");
-        LocalDate possible = LocalDate.now().plusYears(3);
-        when(documentRhRepository.dateRetraitePossible(42)).thenReturn(Optional.of(possible));
+        LocalDate depart = LocalDate.now().plusMonths(1);
 
         Document document = service.creerDocumentMetier(3, 42, "Chef du Service du Personnel",
-                Map.of("dateDepartSouhaitee", LocalDate.now().plusMonths(1).toString()));
+                Map.of("dateDepartSouhaitee", depart.toString()));
 
-        assertEquals(possible, document.dateEffet());
+        assertEquals(depart, document.dateEffet());
     }
 
     private void preparerCreationType(String code) {

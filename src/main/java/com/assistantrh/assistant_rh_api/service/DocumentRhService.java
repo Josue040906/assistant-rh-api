@@ -897,24 +897,15 @@ public class DocumentRhService {
     }
 
     /**
-     * Le jour où la demande devient applicable. Retraite : le départ souhaité,
-     * mais jamais avant que la durée de service exigée (donnée) soit atteinte.
+     * Le jour où la demande devient applicable : la date demandée, telle quelle.
+     * Congé : son premier jour ; retraite : le départ souhaité. Une date trop tôt
+     * n'est pas déplacée : les vérifications communes la refusent avec la raison.
      */
     private LocalDate dateEffetDeLaDemande(String code, Integer employeId, Map<String, Object> donnees) {
-        LocalDate aujourdhui = LocalDate.now();
         return switch (code) {
             case "AVANCEMENT", "MUTATION", "TITULARISATION", "RECLASSEMENT" -> LocalDate.parse(String.valueOf(donnees.get("dateEffetSouhaitee")));
-            case "CONGE" -> {
-                LocalDate debut = LocalDate.parse(String.valueOf(donnees.get("dateDebut")));
-                yield debut.isBefore(aujourdhui) ? aujourdhui : debut;
-            }
-            case "RETRAITE" -> {
-                LocalDate depart = lireDateAVenir(donnees, "dateDepartSouhaitee", "La date souhaitée de départ");
-                LocalDate possible = documentRhRepository.dateRetraitePossible(employeId)
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "La date d'embauche de l'agent ou la durée de service exigée n'est pas renseignée."));
-                yield depart.isBefore(possible) ? possible : depart;
-            }
+            case "CONGE" -> LocalDate.parse(String.valueOf(donnees.get("dateDebut")));
+            case "RETRAITE" -> lireDateAVenir(donnees, "dateDepartSouhaitee", "La date souhaitée de départ");
             default -> null;
         };
     }
