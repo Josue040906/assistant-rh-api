@@ -30,4 +30,13 @@ class NiveauPosteTests {
                         + " « Chef de service » : une descente de 1 niveau."),
                 NiveauPoste.avertissementDescente("Tojo", 3, 2, "Chef de service"));
     }
+
+    @Test
+    void uneDescenteDecideeSeDitAuPresentAvecSaDate() {
+        assertEquals(Optional.of("Lova RAKOTO, chef de service, passe au niveau agent sur le poste"
+                        + " « Assistant RH » à compter du 15/01/2027 : une descente de 2 niveaux."),
+                NiveauPoste.annonceDescente("Lova RAKOTO", 2, 0, "Assistant RH", java.time.LocalDate.of(2027, 1, 15)));
+        assertEquals(Optional.empty(),
+                NiveauPoste.annonceDescente("Lova RAKOTO", 2, 2, "Chef de service", java.time.LocalDate.of(2027, 1, 15)));
+    }
 }

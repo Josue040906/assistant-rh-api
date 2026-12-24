@@ -63,6 +63,12 @@ class RetrogradationServiceTests {
     }
 
     @Test
+    void uneRetrogradationDecideeSeDitAuPresentAvecSaDate() {
+        assertEquals(Optional.of("Tahina RAKOTO descend de 3C3E (indice 610) à 3C1E (indice 550) à compter du"
+                + " 15/01/2027 : 2 échelons plus bas."), service.annonce(25, 1, LocalDate.of(2027, 1, 15)));
+    }
+
+    @Test
     void seulUnEchelonPlusBasDuParcoursEstPossible() {
         assertEquals(Optional.of("L'échelon choisi n'est pas plus bas que 3C3E dans le parcours de l'agent."),
                 service.empechement(25, 9, aujourdhui));

@@ -317,8 +317,17 @@ public class AffectationService {
                 affectationRepository.niveauDuPoste(posteId), intitule);
     }
 
-    /** L'avertissement si l'agent descend de niveau en prenant ce poste ; vide sinon. */
+    /** L'avertissement si l'agent descendrait de niveau en prenant ce poste ; vide sinon. */
     public Optional<String> avertissementDescente(Integer employeId, Integer posteId) {
+        return descente(employeId, posteId, null, false);
+    }
+
+    /** La même descente, une fois la mutation décidée pour cette date d'effet. */
+    public Optional<String> annonceDescente(Integer employeId, Integer posteId, LocalDate effet) {
+        return descente(employeId, posteId, effet, true);
+    }
+
+    private Optional<String> descente(Integer employeId, Integer posteId, LocalDate effet, boolean decidee) {
         if (employeId == null || posteId == null) {
             return Optional.empty();
         }
@@ -326,9 +335,12 @@ public class AffectationService {
         if (poste == null) {
             return Optional.empty();
         }
-        return NiveauPoste.avertissementDescente(affectationRepository.nomAgent(employeId),
-                affectationRepository.niveauDuPoste(posteActuel(employeId)),
-                affectationRepository.niveauDuPoste(posteId), String.valueOf(poste.get("intitule")));
+        String agent = affectationRepository.nomAgent(employeId);
+        int actuel = affectationRepository.niveauDuPoste(posteActuel(employeId));
+        int vise = affectationRepository.niveauDuPoste(posteId);
+        String intitule = String.valueOf(poste.get("intitule"));
+        return decidee ? NiveauPoste.annonceDescente(agent, actuel, vise, intitule, effet)
+                : NiveauPoste.avertissementDescente(agent, actuel, vise, intitule);
     }
 
     /** Prévient le chef du Service du Personnel d'une descente de niveau décidée ou demandée. */

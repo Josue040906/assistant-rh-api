@@ -353,7 +353,7 @@ public class DocumentRhService {
         );
         descente(preparation, employeId).ifPresent(avertissement -> affectations.notifierDescente(employeId, auteurId,
                 ((Number) ((Map<?, ?>) preparation.donnees().get("situationDemandee")).get("posteId")).intValue(),
-                avertissement));
+                "Demande " + documentCree.referenceDocument() + " : " + avertissement));
         return documentCree;
     }
 

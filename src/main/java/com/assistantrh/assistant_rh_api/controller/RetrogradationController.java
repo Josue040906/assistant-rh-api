@@ -60,7 +60,8 @@ public class RetrogradationController {
                     ? null : LocalDate.parse(corps.get("dateEffet").toString());
             String reference = DecisionSignee.texte(texte(corps.get("signataire")));
             // Lu avant : appliquée aujourd'hui, la rétrogradation change l'échelon actuel.
-            Optional<String> avertissement = retrogradations.avertissement(id, echelonId);
+            Optional<String> avertissement = retrogradations.annonce(id, echelonId,
+                    date == null ? decisions.aujourdhui() : date);
             Map<String, Object> donnees = new HashMap<>();
             donnees.put("echelonId", echelonId);
             donnees.put("motif", motif);

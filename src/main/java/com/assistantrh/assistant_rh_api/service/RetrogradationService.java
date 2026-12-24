@@ -84,6 +84,15 @@ public class RetrogradationService {
 
     /** « Faly RAZAFY descendrait de 3C3E (indice 610) à 3C1E (indice 550) : 2 échelons plus bas. » */
     public Optional<String> avertissement(Integer employeId, Integer echelonId) {
+        return phrase(employeId, echelonId, "descendrait", "");
+    }
+
+    /** La même descente, décidée : « Faly RAZAFY descend de 3C3E (…) à 3C1E (…) à compter du 24/12/2026 : … ». */
+    public Optional<String> annonce(Integer employeId, Integer echelonId, LocalDate effet) {
+        return phrase(employeId, echelonId, "descend", effet == null ? "" : " à compter du " + effet.format(JOUR));
+    }
+
+    private Optional<String> phrase(Integer employeId, Integer echelonId, String verbe, String quand) {
         Optional<Map<String, Object>> situation = situations.findSituationActuelle(employeId);
         if (situation.isEmpty() || echelonId == null) {
             return Optional.empty();
@@ -96,9 +105,9 @@ public class RetrogradationService {
                 String nom = employes.findById(employeId)
                         .map(agent -> (agent.get("prenom") + " " + agent.get("nom")).trim()).orElse("L'agent");
                 int marches = rang + 1;
-                return Optional.of(nom + " descendrait de " + actuelle.get("grade_code") + " (indice "
+                return Optional.of(nom + " " + verbe + " de " + actuelle.get("grade_code") + " (indice "
                         + actuelle.get("indice") + ") à " + echelon.get("code") + " (indice " + echelon.get("indice")
-                        + ") : " + marches + " échelon" + (marches > 1 ? "s" : "") + " plus bas.");
+                        + ")" + quand + " : " + marches + " échelon" + (marches > 1 ? "s" : "") + " plus bas.");
             }
         }
         return Optional.empty();

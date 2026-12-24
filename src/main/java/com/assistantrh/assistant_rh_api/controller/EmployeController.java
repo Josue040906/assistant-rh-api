@@ -166,7 +166,8 @@ public class EmployeController {
         donnees.put("serviceId", request.serviceId());
         donnees.put("observation", request.observation());
         // Lu avant la mutation : appliquée aujourd'hui, elle change le poste actuel.
-        java.util.Optional<String> descente = affectationService.avertissementDescente(id, request.posteId());
+        java.util.Optional<String> descente = affectationService.annonceDescente(id, request.posteId(),
+                request.dateEffet() == null ? decisions.aujourdhui() : request.dateEffet());
         Map<String, Object> resultat = new java.util.LinkedHashMap<>(decisions.decider("MUTATION", id,
                 authenticatedUserId, request.dateEffet(), reference, donnees, () -> {
                     affectationService.modifierAffectation(id, authenticatedUserId, request.posteId(),
