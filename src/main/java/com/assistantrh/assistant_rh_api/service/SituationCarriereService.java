@@ -70,12 +70,18 @@ public class SituationCarriereService {
     }
 
     public Optional<Map<String, Object>> analyserEvolutionCarriere(Integer employeId) {
+        return analyserEvolutionCarriere(employeId, null);
+    }
+
+    /** depart : la situation d'où partir (demande à la suite d'une autre), ou null pour l'actuelle. */
+    public Optional<Map<String, Object>> analyserEvolutionCarriere(Integer employeId, PointDeDepart depart) {
         if (employeId == null) {
             return Optional.empty();
         }
 
-        Optional<Map<String, Object>> situationActuelleOpt =
-                obtenirSituationActuelle(employeId);
+        Optional<Map<String, Object>> situationActuelleOpt = depart != null
+                ? Optional.ofNullable(depart.situation())
+                : obtenirSituationActuelle(employeId);
         if (situationActuelleOpt.isEmpty()) {
             return Optional.empty();
         }
@@ -195,7 +201,13 @@ public class SituationCarriereService {
     public Optional<ProgressionCarriere> obtenirProgressionCarriere(
             Integer employeId
     ) {
-        return analyserEvolutionCarriere(employeId).map(analyse -> {
+        return obtenirProgressionCarriere(employeId, null);
+    }
+
+    public Optional<ProgressionCarriere> obtenirProgressionCarriere(
+            Integer employeId, PointDeDepart depart
+    ) {
+        return analyserEvolutionCarriere(employeId, depart).map(analyse -> {
             Map<String, Object> situationActuelle =
                     convertirEnMap(analyse.get("situationActuelle"));
             Map<String, Object> situationSuivante =

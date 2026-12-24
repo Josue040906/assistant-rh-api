@@ -58,6 +58,34 @@ public class DemandeApplicabiliteService {
     }
 
     private ReclassementService reclassementService;
+    private PointsDeDepart pointsDeDepart;
+
+    /** La situation que laissera une demande en cours, pour une demande à sa suite (facultatif dans les tests). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPointsDeDepart(PointsDeDepart pointsDeDepart) {
+        this.pointsDeDepart = pointsDeDepart;
+    }
+
+    /**
+     * Le point de départ d'une nouvelle demande sur le grade à cette date d'effet : la
+     * situation que laissera la demande en cours qu'elle peut suivre, ou null (la
+     * situation actuelle). La règle est celle du gel (ConcurrenceOperations#baseDUneSuite).
+     */
+    public PointDeDepart departDUneNouvelleDemande(Integer employeId, String typeCode, LocalDate dateEffet) {
+        if (pointsDeDepart == null) {
+            return null;
+        }
+        return concurrence.baseDUneSuite(employeId, typeCode, dateEffet)
+                .map(base -> pointsDeDepart.apres(employeId, base.id()))
+                .orElse(null);
+    }
+
+    /** La demande dont celle-ci est la suite (donnees.suiteDe.documentId), ou null. */
+    public static Long suiteDe(Map<String, Object> donnees) {
+        Object id = carte(donnees == null ? null : donnees.get("suiteDe")).get("documentId");
+        return id instanceof Number numero ? numero.longValue()
+                : id == null || id.toString().isBlank() ? null : Long.valueOf(id.toString());
+    }
 
     /** Le reclassement proposé, pour vérifier une demande de reclassement (facultatif dans les tests unitaires). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -98,8 +126,25 @@ public class DemandeApplicabiliteService {
             return Optional.of("L'agent a quitté le service" + (jour == null ? "" : " le " + jour.format(JOUR))
                     + " (" + motif + ").");
         }
+        // Une demande à la suite d'une autre part de la situation que celle-ci donnera, tant
+        // qu'elle est en cours ; refusée ou annulée, ce point de départ n'existera jamais.
+        Long suiteDe = suiteDe(donnees);
+        PointDeDepart pointDeDepart = null;
+        if (suiteDe != null) {
+            Map<String, Object> base = documentRhRepository.trouverPourCycle(suiteDe).orElse(null);
+            String statut = base == null ? null : String.valueOf(base.get("statut"));
+            if (base == null || "REFUSE".equals(statut) || "ANNULE".equals(statut)) {
+                return Optional.of("Cette demande est la suite de la demande "
+                        + (base == null ? "précédente" : base.get("reference_document"))
+                        + (base == null ? ", qui n'existe plus" : "REFUSE".equals(statut) ? ", qui a été refusée" : ", qui a été annulée")
+                        + " : la situation dont elle part n'existera pas. Annulez-la et préparez-en une nouvelle.");
+            }
+            if (("CREE".equals(statut) || "ACCEPTE".equals(statut)) && pointsDeDepart != null) {
+                pointDeDepart = pointsDeDepart.apres(employeId, suiteDe);
+            }
+        }
         // Ce qui est déjà engagé pour l'agent : la même opération en double, ou une autre qui la gèle.
-        Optional<String> gel = concurrence.pourDemande(employeId, typeCode, documentId);
+        Optional<String> gel = concurrence.pourDemande(employeId, typeCode, documentId, suiteDe);
         if (gel.isPresent()) {
             return gel;
         }
@@ -108,9 +153,9 @@ public class DemandeApplicabiliteService {
             return congeEnDouble;
         }
         return switch (typeCode) {
-            case "AVANCEMENT" -> empechementSurLaSituation(employeId, donnees, dateEffet, "de l'échelon actuel");
-            case "TITULARISATION" -> empechementTitularisation(employeId, donnees, dateEffet);
-            case "RECLASSEMENT" -> empechementReclassement(employeId, donnees, dateEffet);
+            case "AVANCEMENT" -> empechementSurLaSituation(employeId, donnees, dateEffet, "de l'échelon actuel", pointDeDepart);
+            case "TITULARISATION" -> empechementTitularisation(employeId, donnees, dateEffet, pointDeDepart);
+            case "RECLASSEMENT" -> empechementReclassement(employeId, donnees, dateEffet, pointDeDepart);
             case "MUTATION" -> empechementMutation(employeId, donnees, dateEffet);
             case "RETRAITE" -> empechementRetraite(employeId, dateEffet);
             case "CONGE" -> empechementConge(employeId, donnees, documentId);
@@ -168,8 +213,9 @@ public class DemandeApplicabiliteService {
      * depuis la rend caduque.
      */
     private Optional<String> empechementSurLaSituation(Integer employeId, Map<String, Object> donnees,
-                                                       LocalDate dateEffet, String debutDe) {
-        Map<String, Object> situation = situationRepository.findSituationActuelle(employeId).orElse(null);
+                                                       LocalDate dateEffet, String debutDe, PointDeDepart depart) {
+        Map<String, Object> situation = depart != null ? depart.situation()
+                : situationRepository.findSituationActuelle(employeId).orElse(null);
         if (situation == null) {
             return Optional.of("L'agent n'a pas de situation de carrière en cours.");
         }
@@ -193,15 +239,17 @@ public class DemandeApplicabiliteService {
     }
 
     private Optional<String> empechementTitularisation(Integer employeId, Map<String, Object> donnees,
-                                                       LocalDate dateEffet) {
+                                                       LocalDate dateEffet, PointDeDepart depart) {
         Optional<String> situation = empechementSurLaSituation(employeId, donnees, dateEffet,
-                "de la situation actuelle");
+                "de la situation actuelle", depart);
         if (situation.isPresent()) {
             return situation;
         }
-        Map<String, Object> analyse = dateEffet == null
-                ? titularisationService.analyser(employeId)
-                : titularisationService.analyser(employeId, dateEffet);
+        Map<String, Object> analyse = depart != null
+                ? titularisationService.analyser(employeId, dateEffet == null ? LocalDate.now() : dateEffet, depart)
+                : dateEffet == null
+                        ? titularisationService.analyser(employeId)
+                        : titularisationService.analyser(employeId, dateEffet);
         return Boolean.TRUE.equals(analyse.get("possible"))
                 ? Optional.empty()
                 : Optional.of(String.valueOf(analyse.get("raison")));
@@ -213,11 +261,11 @@ public class DemandeApplicabiliteService {
      * (un diplôme ajouté depuis en donnerait une autre : nouvelle demande).
      */
     private Optional<String> empechementReclassement(Integer employeId, Map<String, Object> donnees,
-                                                     LocalDate dateEffet) {
+                                                     LocalDate dateEffet, PointDeDepart depart) {
         // Un agent sans période de carrière se reclasse aussi : seule sa catégorie compte alors.
         if (carte(donnees.get("situationActuelle")).get("echelonId") != null) {
             Optional<String> situation = empechementSurLaSituation(employeId, donnees, dateEffet,
-                    "de la situation actuelle");
+                    "de la situation actuelle", depart);
             if (situation.isPresent()) {
                 return situation;
             }
@@ -227,7 +275,8 @@ public class DemandeApplicabiliteService {
         }
         Map<String, Object> analyse;
         try {
-            analyse = reclassementService.analyser(employeId);
+            analyse = depart == null ? reclassementService.analyser(employeId)
+                    : reclassementService.analyser(employeId, depart);
         } catch (com.assistantrh.assistant_rh_api.exception.ReclassementException impossible) {
             return Optional.of(impossible.getMessage());
         }

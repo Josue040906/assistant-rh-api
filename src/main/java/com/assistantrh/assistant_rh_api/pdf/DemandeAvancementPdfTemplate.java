@@ -29,10 +29,14 @@ public class DemandeAvancementPdfTemplate {
         );
 
         List<PdfDocumentField> champs = new ArrayList<>();
-        ajouterChampOptionnel(champs, "Catégorie", agent.categorie());
-        ajouterChampOptionnel(champs, "Corps", agent.corps());
+        // À la suite d'une autre demande, la catégorie d'aujourd'hui n'est pas forcément celle de départ.
+        if (!SuiteDeDemande.presente(document.donnees())) {
+            ajouterChampOptionnel(champs, "Catégorie", agent.categorie());
+            ajouterChampOptionnel(champs, "Corps", agent.corps());
+        }
+        champs.addAll(SuiteDeDemande.champ(document.donnees()));
         champs.add(new PdfDocumentField(
-                "Situation actuelle",
+                SuiteDeDemande.libelleDepart(document.donnees()),
                 formatterSituation(actuelle)
         ));
         champs.add(new PdfDocumentField(

@@ -84,8 +84,13 @@ public class ReclassementService {
      * préparée pour l'agent, ses droits sont vérifiés par la création de la demande.
      */
     public Map<String, Object> analyser(Integer employeId) {
+        return analyser(employeId, null);
+    }
+
+    /** depart : la situation d'où partir (demande à la suite d'une autre), ou null pour l'actuelle. */
+    public Map<String, Object> analyser(Integer employeId, PointDeDepart depart) {
         verifierEmployeId(employeId);
-        return formaterProposition(construireEtat(employeId));
+        return formaterProposition(construireEtat(employeId, depart));
     }
 
     /** Ce qui empêche de décider un reclassement pour l'agent : vide s'il en faut un. */
@@ -253,7 +258,11 @@ public class ReclassementService {
     }
 
     private EtatReclassement construireEtat(Integer employeId) {
-        Map<String, Object> employe = employeRepository.findById(employeId)
+        return construireEtat(employeId, null);
+    }
+
+    private EtatReclassement construireEtat(Integer employeId, PointDeDepart depart) {
+        Map<String, Object> employe = depart != null ? depart.employe() : employeRepository.findById(employeId)
                 .orElseThrow(() -> erreur("EMPLOYE_NOT_FOUND",
                         HttpStatus.NOT_FOUND,
                         "L'agent demandé n'existe pas."));
@@ -285,7 +294,7 @@ public class ReclassementService {
                     "La catégorie cible du diplôme de référence ne possède pas de corps associé.");
         }
 
-        Map<String, Object> situation = situationRepository
+        Map<String, Object> situation = depart != null ? depart.situation() : situationRepository
                 .findSituationActuelle(employeId).orElse(null);
         Integer categorieActuelleId =
                 convertirEnInteger(employe.get("categorie_id"));

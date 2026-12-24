@@ -26,7 +26,8 @@ public class DemandeReclassementPdfTemplate {
             String niveau = titre.get("niveau") == null ? "" : " (" + titre.get("niveau") + ")";
             champs.add(new PdfDocumentField("Diplôme", titre.get("intitule") + niveau + obtenu));
         }
-        champs.add(new PdfDocumentField("Situation actuelle",
+        champs.addAll(SuiteDeDemande.champ(document.donnees()));
+        champs.add(new PdfDocumentField(SuiteDeDemande.libelleDepart(document.donnees()),
                 situation(document.donnees().get("situationActuelle"), "situationActuelle")));
         champs.add(new PdfDocumentField("Situation demandée",
                 situation(document.donnees().get("situationDemandee"), "situationDemandee")));
@@ -37,7 +38,7 @@ public class DemandeReclassementPdfTemplate {
 
         String texte = "J'ai l'honneur de solliciter mon reclassement dans la catégorie correspondant "
                 + "à mon diplôme le plus élevé, au grade dont l'indice est égal ou immédiatement "
-                + "supérieur à mon indice actuel.";
+                + "supérieur à " + SuiteDeDemande.indiceDeDepart(document.donnees()) + ".";
         Object motif = document.donnees().get("motif");
         if (motif instanceof String justification && !justification.isBlank()) {
             texte += "\n\nMotif : " + justification;

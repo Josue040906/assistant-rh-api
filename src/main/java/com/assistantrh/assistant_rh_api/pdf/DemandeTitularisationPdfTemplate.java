@@ -17,10 +17,12 @@ public class DemandeTitularisationPdfTemplate {
         Objects.requireNonNull(agent, "Les informations de l'agent sont obligatoires.");
 
         List<PdfDocumentField> champs = new ArrayList<>();
-        if (agent.categorie() != null && !agent.categorie().isBlank()) {
+        // À la suite d'une autre demande, la catégorie d'aujourd'hui n'est pas celle de départ.
+        if (agent.categorie() != null && !agent.categorie().isBlank() && !SuiteDeDemande.presente(document.donnees())) {
             champs.add(new PdfDocumentField("Catégorie", agent.categorie()));
         }
-        champs.add(new PdfDocumentField("Situation actuelle",
+        champs.addAll(SuiteDeDemande.champ(document.donnees()));
+        champs.add(new PdfDocumentField(SuiteDeDemande.libelleDepart(document.donnees()),
                 situation(document.donnees().get("situationActuelle"), "situationActuelle")));
         champs.add(new PdfDocumentField("Situation demandée",
                 situation(document.donnees().get("situationDemandee"), "situationDemandee")));
@@ -30,7 +32,8 @@ public class DemandeTitularisationPdfTemplate {
         }
 
         String texte = "Je sollicite ma titularisation dans le corps des fonctionnaires, en conservant "
-                + "ma catégorie, au grade dont l'indice est égal ou immédiatement supérieur à mon indice actuel.";
+                + "ma catégorie, au grade dont l'indice est égal ou immédiatement supérieur à "
+                + SuiteDeDemande.indiceDeDepart(document.donnees()) + ".";
         Object motif = document.donnees().get("motif");
         if (motif instanceof String justification && !justification.isBlank()) {
             texte += "\n\nMotif : " + justification;

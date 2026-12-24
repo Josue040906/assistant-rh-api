@@ -22,16 +22,17 @@ public class OperationsEngageesRepository {
     /** nature (DEMANDE ou DECISION), id, operation, reference, statut, date_effet. */
     public List<Map<String, Object>> deLAgent(Integer employeId) {
         return jdbcTemplate.queryForList("""
-                SELECT nature, id, operation, reference, statut, date_effet
+                SELECT nature, id, operation, reference, statut, date_effet, suite_de
                 FROM (
                     SELECT 'DEMANDE' AS nature, d.id, td.code AS operation, d.reference_document AS reference,
-                           d.statut, d.date_effet, d.date_creation AS engagee_le
+                           d.statut, d.date_effet, d.date_creation AS engagee_le,
+                           (d.donnees->'suiteDe'->>'documentId')::bigint AS suite_de
                     FROM document d
                     JOIN type_document td ON td.id = d.type_document_id
                     WHERE d.employe_id = ? AND d.statut IN ('CREE', 'ACCEPTE')
                     UNION ALL
                     SELECT 'DECISION', dp.id, dp.type_code, dp.reference_acte,
-                           dp.statut, dp.date_effet, dp.cree_le
+                           dp.statut, dp.date_effet, dp.cree_le, NULL::bigint
                     FROM decision_programmee dp
                     WHERE dp.employe_id = ? AND dp.statut = 'PROGRAMMEE'
                 ) engagees

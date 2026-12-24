@@ -9,11 +9,13 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -218,5 +220,54 @@ class DemandeApplicabiliteServiceTests {
 
         assertEquals(true, service.empechement("RECLASSEMENT", 42, demandeReclassement(), demain, 9L)
                 .orElseThrow().startsWith("La situation de carrière de l'agent a changé depuis la demande"));
+    }
+
+    private Map<String, Object> base(String statut) {
+        Map<String, Object> base = new HashMap<>();
+        base.put("id", 12L);
+        base.put("statut", statut);
+        base.put("reference_document", "DOC-12");
+        return base;
+    }
+
+    @Test
+    void uneDemandeALaSuiteDUneDemandeRefuseeOuAnnuleeNePeutPlusSAppliquer() {
+        Map<String, Object> donnees = Map.of("suiteDe", Map.of("documentId", 12),
+                "situationActuelle", Map.of("echelonId", 9));
+        when(documents.trouverPourCycle(12L)).thenReturn(Optional.of(base("REFUSE")));
+        assertEquals(Optional.of("Cette demande est la suite de la demande DOC-12, qui a été refusée : la situation"
+                        + " dont elle part n'existera pas. Annulez-la et préparez-en une nouvelle."),
+                service.empechement("AVANCEMENT", 42, donnees, demain.plusYears(3), 30L));
+
+        when(documents.trouverPourCycle(12L)).thenReturn(Optional.of(base("ANNULE")));
+        assertTrue(service.empechement("AVANCEMENT", 42, donnees, demain.plusYears(3), 30L)
+                .orElseThrow().contains("qui a été annulée"));
+    }
+
+    @Test
+    void uneDemandeALaSuiteSeVerifieDepuisLaSituationQueDonneraLaPrecedente() {
+        situation(4, LocalDate.now().minusYears(3));
+        when(documents.trouverPourCycle(12L)).thenReturn(Optional.of(base("ACCEPTE")));
+        PointsDeDepart points = mock(PointsDeDepart.class);
+        service.setPointsDeDepart(points);
+        Map<String, Object> projetee = new HashMap<>();
+        projetee.put("echelon_id", 9);
+        projetee.put("date_debut", demain);
+        when(points.apres(42, 12L)).thenReturn(new PointDeDepart(projetee, Map.of(), Map.of("documentId", 12L)));
+        Map<String, Object> ligneBase = new HashMap<>(Map.of("nature", "DEMANDE", "id", 12L, "operation",
+                "TITULARISATION", "reference", "DOC-12", "statut", "ACCEPTE"));
+        ligneBase.put("date_effet", java.sql.Date.valueOf(demain));
+        Map<String, Object> ligneSuite = new HashMap<>(Map.of("nature", "DEMANDE", "id", 30L, "operation",
+                "AVANCEMENT", "reference", "DOC-30", "statut", "CREE", "suite_de", 12L));
+        ligneSuite.put("date_effet", java.sql.Date.valueOf(demain.plusYears(3)));
+        when(engagees.deLAgent(42)).thenReturn(List.of(ligneBase, ligneSuite));
+
+        // Elle part de l'échelon 9, que donnera la titularisation : ni gelée par elle, ni caduque.
+        assertEquals(Optional.empty(), service.empechement("AVANCEMENT", 42,
+                Map.of("suiteDe", Map.of("documentId", 12), "situationActuelle", Map.of("echelonId", 9)),
+                demain.plusYears(3), 30L));
+        // Sans le lien, la même demande serait gelée par la titularisation en cours.
+        assertTrue(service.empechement("AVANCEMENT", 42, Map.of("situationActuelle", Map.of("echelonId", 9)),
+                demain.plusYears(3), 30L).orElseThrow().contains("DOC-12"));
     }
 }

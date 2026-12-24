@@ -181,6 +181,7 @@ public class DocumentCycleService {
                     "Cette demande sera applicable à partir du " + dateEffet.format(JOUR) + ".");
         }
         LocalDate effet = dateEffet == null ? LocalDate.now() : dateEffet;
+        verifierLaDemandePrecedente(document);
         empechement(document, effet).ifPresent(raison -> {
             throw new IllegalArgumentException(raison + " Annulez cette demande : elle ne pourra pas être appliquée.");
         });
@@ -268,6 +269,27 @@ public class DocumentCycleService {
         java.util.Set<Integer> partenaires = documentRhRepository.partenairesDEchange(
                 ((Number) document.get("id")).longValue());
         return partenaires == null ? java.util.Set.of() : partenaires;
+    }
+
+    /**
+     * Une demande à la suite d'une autre ne s'applique qu'une fois celle-ci appliquée :
+     * elle part de la situation que l'autre donne. Encore en cours, l'autre passe d'abord
+     * (l'application automatique réessaiera) ; refusée ou annulée, l'empêchement le dit.
+     */
+    private void verifierLaDemandePrecedente(Map<String, Object> document) {
+        Long suiteDe = DemandeApplicabiliteService.suiteDe(carte(document.get("donnees")));
+        if (suiteDe == null) {
+            return;
+        }
+        documentRhRepository.trouverPourCycle(suiteDe)
+                .filter(base -> "CREE".equals(base.get("statut")) || "ACCEPTE".equals(base.get("statut")))
+                .ifPresent(base -> {
+                    LocalDate effet = date(base.get("date_effet"));
+                    throw new IllegalArgumentException("Cette demande est la suite de la demande "
+                            + base.get("reference_document")
+                            + (effet == null ? "" : ", qui prend effet le " + effet.format(JOUR))
+                            + " : appliquez d'abord celle-ci.");
+                });
     }
 
     /** Ce qui empêche définitivement cette demande de produire son effet à cette date. */

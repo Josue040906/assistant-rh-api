@@ -94,6 +94,62 @@ public class SituationCarriereRepository {
         return Optional.of(result.get(0));
     }
 
+    /**
+     * La situation que l'agent aura à une date à venir, dans ce grade et cette catégorie :
+     * les mêmes colonnes que la situation actuelle, sans période enregistrée (historique_id
+     * vide). Elle sert de point de départ à une demande faite à la suite d'une autre.
+     */
+    public Optional<Map<String, Object>> situationProjetee(
+            Integer employeId, Integer echelonId, Integer categorieId, java.time.LocalDate dateDebut
+    ) {
+        return jdbcTemplate.queryForList("""
+            SELECT
+                NULL::integer AS historique_id,
+                ?::integer AS employe_id,
+                ?::date AS date_debut,
+                NULL::date AS date_fin,
+                ec.id AS echelon_id,
+                ca.id AS categorie_id,
+                ca.code AS categorie_code,
+                ec.classe_id,
+                cl.libelle AS classe,
+                cl.libelle AS classe_libelle,
+                cl.ordre AS classe_ordre,
+                ec.ordre AS echelon,
+                ec.ordre AS echelon_ordre,
+                ec.duree_min AS duree_min,
+                ec.duree_min AS echelon_duree_min,
+                ec.code AS grade_code,
+                ec.libelle AS grade_libelle,
+                pa.code AS parcours_code,
+                pa.libelle AS parcours_libelle,
+                te.nom AS type_emploi,
+                (SELECT gi.indice FROM grille_indiciaire gi WHERE gi.categorie_id = ca.id AND gi.echelon_id = ec.id) AS indice
+            FROM echelon ec
+            JOIN classe cl
+                ON cl.id = ec.classe_id
+            JOIN parcours pa
+                ON pa.id = cl.parcours_id
+            LEFT JOIN type_emploi te
+                ON te.id = pa.type_emploi_id
+            LEFT JOIN categorie ca
+                ON ca.id = ?
+            WHERE ec.id = ?
+            """, employeId, java.sql.Date.valueOf(dateDebut), categorieId, echelonId)
+                .stream().findFirst();
+    }
+
+    /** La catégorie et son corps, avec les noms de colonnes de la fiche de l'agent. */
+    public Optional<Map<String, Object>> classificationCategorie(Integer categorieId) {
+        return jdbcTemplate.queryForList("""
+            SELECT c.id AS categorie_id, c.code AS categorie, c.rang AS categorie_rang,
+                   co.id AS corps_id, co.code AS corps, co.libelle AS corps_libelle
+            FROM categorie c
+            LEFT JOIN corps co ON co.id = c.corps_id
+            WHERE c.id = ?
+            """, categorieId).stream().findFirst();
+    }
+
     public Optional<Map<String, Object>> findDerniereSituationOuverte(
             Integer employeId
     ) {

@@ -344,9 +344,14 @@ public class DocumentRhService {
                 .orElse("Agent n° " + employeId));
         resume.put("Destinataire", preparation.destinataire());
         preparation.donnees().forEach((cle, valeur) -> {
-            String texte = enClair(valeur);
+            String texte = "suiteDe".equals(cle) && valeur instanceof Map<?, ?> suite
+                    ? "la demande " + suite.get("reference") + ", qui prend effet le " + enClair(suite.get("dateEffet"))
+                    : enClair(valeur);
             if (!texte.isBlank()) {
-                resume.put(LIBELLES_APERCU.getOrDefault(cle, cle), texte);
+                // À la suite d'une autre demande, la situation de départ est celle que l'autre donnera.
+                String libelle = "situationActuelle".equals(cle) && preparation.donnees().containsKey("suiteDe")
+                        ? "Situation après la demande précédente" : LIBELLES_APERCU.getOrDefault(cle, cle);
+                resume.put(libelle, texte);
             }
         });
         resume.put("Statut", preparation.dateEffet() == null
@@ -364,7 +369,8 @@ public class DocumentRhService {
             "dateEffetSouhaitee", "Effet souhaité",
             "situationActuelle", "Situation actuelle",
             "situationDemandee", "Situation demandée",
-            "constatsPiece", "Constats sur la pièce"
+            "constatsPiece", "Constats sur la pièce",
+            "suiteDe", "À la suite de"
     );
 
     /** Une donnée validée, lisible : date au format JJ/MM/AAAA, situation en libellés (sans ses identifiants). */
@@ -583,7 +589,10 @@ public class DocumentRhService {
         }
         LocalDate dateEffet = lireDateAVenir(donnees, "dateEffetSouhaitee", "La date d'effet de la titularisation");
         validerTexteOptionnel(donnees, "motif", 2000);
-        Map<String, Object> analyse = titularisationService.analyser(employeId);
+        // À la suite d'une demande en cours : jugée à sa date d'effet, depuis la situation que l'autre donnera.
+        PointDeDepart depart = applicabilite.departDUneNouvelleDemande(employeId, "TITULARISATION", dateEffet);
+        Map<String, Object> analyse = depart == null ? titularisationService.analyser(employeId)
+                : titularisationService.analyser(employeId, dateEffet, depart);
         if (!Boolean.TRUE.equals(analyse.get("possible"))) {
             throw new IllegalArgumentException(String.valueOf(analyse.get("raison")));
         }
@@ -611,6 +620,14 @@ public class DocumentRhService {
         if (motif != null) {
             resultat.put("motif", motif);
         }
+        mettreLaSuite(resultat, depart);
+    }
+
+    /** Une demande à la suite d'une autre garde laquelle (suiteDe) : sa lettre et ses vérifications en partent. */
+    private static void mettreLaSuite(Map<String, Object> resultat, PointDeDepart depart) {
+        if (depart != null) {
+            resultat.put("suiteDe", new LinkedHashMap<>(depart.suiteDe()));
+        }
     }
 
     /**
@@ -634,9 +651,11 @@ public class DocumentRhService {
         if (reclassementService == null) {
             throw new IllegalStateException("Le reclassement n'est pas disponible.");
         }
+        PointDeDepart depart = applicabilite.departDUneNouvelleDemande(employeId, "RECLASSEMENT", dateEffet);
         Map<String, Object> analyse;
         try {
-            analyse = reclassementService.analyser(employeId);
+            analyse = depart == null ? reclassementService.analyser(employeId)
+                    : reclassementService.analyser(employeId, depart);
         } catch (com.assistantrh.assistant_rh_api.exception.ReclassementException exception) {
             throw new IllegalArgumentException(exception.getMessage(), exception);
         }
@@ -657,6 +676,7 @@ public class DocumentRhService {
         if (motif != null) {
             resultat.put("motif", motif);
         }
+        mettreLaSuite(resultat, depart);
     }
 
     /** Les seuls champs utiles à la lettre et au contrôle, une date écrite AAAA-MM-JJ. */
@@ -993,14 +1013,16 @@ public class DocumentRhService {
             );
         }
 
-        ProgressionCarriere progression =
-                situationCarriereService.obtenirProgressionCarriere(employeId)
+        // L'éligibilité se juge à la date d'effet demandée, pas au jour de la demande.
+        LocalDate dateEffet = lireDateAVenir(donnees, "dateEffetSouhaitee", "La date d'effet de l'avancement");
+        // À la suite d'une demande en cours : depuis la situation que l'autre donnera.
+        PointDeDepart depart = applicabilite.departDUneNouvelleDemande(employeId, "AVANCEMENT", dateEffet);
+        ProgressionCarriere progression = (depart == null
+                ? situationCarriereService.obtenirProgressionCarriere(employeId)
+                : situationCarriereService.obtenirProgressionCarriere(employeId, depart))
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Aucune situation de carrière actuelle n'est disponible pour cet agent."
                         ));
-
-        // L'éligibilité se juge à la date d'effet demandée, pas au jour de la demande.
-        LocalDate dateEffet = lireDateAVenir(donnees, "dateEffetSouhaitee", "La date d'effet de l'avancement");
         SituationCarriereSnapshot actuelle = progression.situationActuelle();
         if (!progression.eligibiliteDeterminee()
                 || actuelle.dureeMinAnnees() == null || actuelle.dateDebut() == null) {
@@ -1033,6 +1055,7 @@ public class DocumentRhService {
                 "situationDemandee",
                 creerDonneesSituation(suivante)
         );
+        mettreLaSuite(resultat, depart);
     }
 
     private Map<String, Object> creerDonneesSituation(

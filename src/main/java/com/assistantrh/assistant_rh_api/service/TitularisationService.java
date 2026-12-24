@@ -66,12 +66,18 @@ public class TitularisationService {
 
     /** La titularisation au jour « au » : la durée minimale du grade actuel doit être accomplie ce jour-là. */
     public Map<String, Object> analyser(Integer employeId, LocalDate au) {
+        return analyser(employeId, au, null);
+    }
+
+    /** depart : la situation d'où partir (demande à la suite d'une autre), ou null pour l'actuelle. */
+    public Map<String, Object> analyser(Integer employeId, LocalDate au, PointDeDepart depart) {
         if (employeId == null || employeId <= 0) {
             throw new IllegalArgumentException("L'identifiant de l'agent est invalide.");
         }
-        Map<String, Object> employe = employeRepository.findById(employeId)
+        Map<String, Object> employe = depart != null ? depart.employe() : employeRepository.findById(employeId)
                 .orElseThrow(() -> new IllegalArgumentException("L'agent demandé n'existe pas."));
-        Optional<Map<String, Object>> situation = situationRepository.findSituationActuelle(employeId);
+        Optional<Map<String, Object>> situation = depart != null ? Optional.ofNullable(depart.situation())
+                : situationRepository.findSituationActuelle(employeId);
         Integer categorieId = situation.map(s -> entier(s.get("categorie_id"))).orElse(null);
         List<Map<String, Object>> options = categorieId == null
                 ? List.of() : situationRepository.findGradesDuParcours("FONCTIONNAIRE", categorieId);
