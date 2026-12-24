@@ -55,6 +55,13 @@ public class EchangePostesService {
         if (Objects.equals(entier(premier.get("poste_id")), entier(second.get("poste_id")))) {
             throw new IllegalArgumentException("Les deux agents occupent déjà le même poste : rien à échanger.");
         }
+        int niveauPremier = affectations.niveauDuPoste(entier(premier.get("poste_id")));
+        int niveauSecond = affectations.niveauDuPoste(entier(second.get("poste_id")));
+        if (niveauPremier != niveauSecond) {
+            throw new IllegalArgumentException("Un échange de postes se fait entre deux postes du même niveau : « "
+                    + premier.get("poste") + " » est un poste " + NiveauPoste.deLibelle(niveauPremier) + ", « "
+                    + second.get("poste") + " » un poste " + NiveauPoste.deLibelle(niveauSecond) + ".");
+        }
         Integer typeMutation = documentRhRepository.idTypeDocument("MUTATION")
                 .orElseThrow(() -> new IllegalStateException("Le type de document MUTATION n'existe pas."));
         String raison = motif == null || motif.isBlank() ? "Échange de postes" : motif.trim();

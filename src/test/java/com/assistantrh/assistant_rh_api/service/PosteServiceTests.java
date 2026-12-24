@@ -46,6 +46,29 @@ class PosteServiceTests {
     }
 
     @Test
+    void unAgentNEstPasCandidatAUnPosteDeDeuxNiveauxPlusHaut() {
+        service.setAffectations(affectations);
+        when(repository.findById(64L)).thenReturn(Map.of("id", 64, "intitule", "Directeur", "service_id", 1));
+        when(affectations.empechementDirectionAgent(9, 64)).thenReturn(Optional.empty());
+        when(affectations.findActiveByEmployeId(9)).thenReturn(Map.of("poste_id", 8));
+        when(affectations.niveauDuPoste(8)).thenReturn(0);
+        when(affectations.niveauDuPoste(64)).thenReturn(3);
+
+        assertEquals("Le poste « Directeur » est un poste de directeur. Un agent ne monte que d'un niveau à la fois :"
+                        + " au plus chef de division.",
+                assertThrows(IllegalArgumentException.class, () -> service.analyserCandidat(64L, 9)).getMessage());
+    }
+
+    @Test
+    void unStagiaireNEstPasCandidatAUnPosteDeChef() {
+        service.setAffectations(affectations);
+        when(repository.findById(5L)).thenReturn(Map.of("id", 5, "intitule", "Chef de service", "service_id", 2));
+        when(affectations.empechementDirectionAgent(27, 5)).thenReturn(Optional.of("Réservé aux fonctionnaires."));
+
+        assertEquals(Optional.of("Réservé aux fonctionnaires."), service.empechementSuccesseur(5L, 27));
+    }
+
+    @Test
     void lePosteDUnResponsableNeSeSupprimePas() {
         when(repository.findById(1L)).thenReturn(Map.of("id", 1, "service_id", 1, "dirige_niveau", "SERVICE",
                 "dirige_structure", "Service des Affaires Générales"));

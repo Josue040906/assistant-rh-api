@@ -165,13 +165,28 @@ public class EmployeController {
         donnees.put("posteId", request.posteId());
         donnees.put("serviceId", request.serviceId());
         donnees.put("observation", request.observation());
-        return ResponseEntity.ok(decisions.decider("MUTATION", id, authenticatedUserId, request.dateEffet(),
-                reference, donnees, () -> {
+        // Lu avant la mutation : appliquée aujourd'hui, elle change le poste actuel.
+        java.util.Optional<String> descente = affectationService.avertissementDescente(id, request.posteId());
+        Map<String, Object> resultat = new java.util.LinkedHashMap<>(decisions.decider("MUTATION", id,
+                authenticatedUserId, request.dateEffet(), reference, donnees, () -> {
                     affectationService.modifierAffectation(id, authenticatedUserId, request.posteId(),
                             request.serviceId(), decisions.aujourdhui(), reference,
                             request.observation());
                     return Map.of("id", id, "message", "Affectation modifiée avec succès.");
                 }));
+        descente.ifPresent(avertissement -> {
+            resultat.put("avertissement", avertissement);
+            affectationService.notifierDescente(id, authenticatedUserId, request.posteId(), avertissement);
+        });
+        return ResponseEntity.ok(resultat);
+    }
+
+    /** Avant de confirmer une mutation : l'agent descendrait-il de niveau ? */
+    @GetMapping("/{id:\\d+}/affectation/avertissement")
+    public Map<String, Object> avertissementMutation(@PathVariable Integer id, @RequestParam Integer posteId) {
+        Map<String, Object> reponse = new java.util.HashMap<>();
+        reponse.put("avertissement", affectationService.avertissementDescente(id, posteId).orElse(null));
+        return reponse;
     }
 
     @GetMapping("/{id:\\d+}/affectation")

@@ -116,6 +116,24 @@ public class DocumentRhService {
         this.voieHierarchique = voieHierarchique;
     }
 
+    private AffectationService affectations;
+
+    /** Pour signaler une descente de niveau demandée (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAffectations(AffectationService affectations) {
+        this.affectations = affectations;
+    }
+
+    /** L'avertissement d'une demande de mutation qui ferait descendre l'agent de niveau ; vide sinon. */
+    private java.util.Optional<String> descente(Preparation preparation, Integer employeId) {
+        if (affectations == null || !"MUTATION".equals(preparation.type().code())
+                || !(preparation.donnees().get("situationDemandee") instanceof Map<?, ?> vise)
+                || !(vise.get("posteId") instanceof Number posteId)) {
+            return java.util.Optional.empty();
+        }
+        return affectations.avertissementDescente(employeId, posteId.intValue());
+    }
+
     public List<TypeDocument> getTypesDocumentsActifs() {
         return documentRhRepository.findAllActiveTypes(LocalDate.now());
     }
@@ -333,6 +351,9 @@ public class DocumentRhService {
                         + " (" + documentCree.objet() + ") pour l'agent "
                         + employeId
         );
+        descente(preparation, employeId).ifPresent(avertissement -> affectations.notifierDescente(employeId, auteurId,
+                ((Number) ((Map<?, ?>) preparation.donnees().get("situationDemandee")).get("posteId")).intValue(),
+                avertissement));
         return documentCree;
     }
 
@@ -385,6 +406,7 @@ public class DocumentRhService {
                 resume.put(libelle, texte);
             }
         });
+        descente(preparation, employeId).ifPresent(avertissement -> resume.put("Attention", avertissement));
         resume.put("Statut", preparation.dateEffet() == null
                 ? "Créée, applicable dès sa création"
                 : "Créée, applicable le " + preparation.dateEffet().format(JOUR));

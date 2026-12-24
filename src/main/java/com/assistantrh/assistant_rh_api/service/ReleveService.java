@@ -57,6 +57,9 @@ public class ReleveService {
         if (Boolean.TRUE.equals(situation.get("titulaire"))) {
             throw new IllegalArgumentException("Cet agent occupe déjà ce poste : choisissez un autre successeur.");
         }
+        posteService.empechementSuccesseur(Long.valueOf(posteId), successeurId).ifPresent(raison -> {
+            throw new IllegalArgumentException(raison);
+        });
         planRepository.enregistrer(posteId, successeurId, etat, texte, acteurId);
     }
 

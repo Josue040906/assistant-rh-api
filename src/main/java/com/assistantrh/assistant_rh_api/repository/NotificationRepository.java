@@ -17,6 +17,20 @@ public class NotificationRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    /**
+     * Un avertissement pour le chef du Service du Personnel (comptes SPERS_CHEF actifs) :
+     * une seule fois par clé.
+     */
+    public int notifierAvertissement(Integer employeId, Integer acteurId, String titre, String message, String cle) {
+        return jdbcTemplate.update("""
+            INSERT INTO notification (destinataire_id, type, titre, message, employe_id, acteur_id, cle_deduplication)
+            SELECT u.id, 'AVERTISSEMENT', ?, ?, ?, ?, ?
+            FROM utilisateur u
+            WHERE u.statut_compte = 'ACTIF' AND u.role = 'SPERS_CHEF'
+            ON CONFLICT (destinataire_id, cle_deduplication) DO NOTHING
+            """, titre, message, employeId, acteurId, cle);
+    }
+
     public int notifierNouvelAgent(Integer employeId, Integer acteurId) {
         String sql = """
             WITH agent AS (

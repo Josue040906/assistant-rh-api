@@ -47,6 +47,40 @@ class AffectationServiceTests {
     }
 
     @Test
+    void uneMutationQuiMonteDeDeuxNiveauxEstEmpechee() {
+        when(affectationRepository.findActiveByEmployeId(9))
+                .thenReturn(Map.of("poste_id", 8, "service_id", 2, "date_debut", Date.valueOf("2020-01-01")));
+        when(posteService.getPosteById(64L)).thenReturn(Map.of("intitule", "Directeur", "service_id", 1));
+        when(affectationRepository.empechementDirectionAgent(9, 64)).thenReturn(Optional.empty());
+        when(affectationRepository.niveauDuPoste(8)).thenReturn(0);
+        when(affectationRepository.niveauDuPoste(64)).thenReturn(3);
+
+        org.junit.jupiter.api.Assertions.assertEquals(Optional.of("Le poste « Directeur » est un poste de directeur."
+                        + " Un agent ne monte que d'un niveau à la fois : au plus chef de division."),
+                service.empechementMutation(9, 64, 1, LocalDate.now().plusDays(10)));
+    }
+
+    @Test
+    void uneMutationQuiFaitDescendreEstSignaleeAuChefDuPersonnel() {
+        com.assistantrh.assistant_rh_api.repository.NotificationRepository notifications =
+                mock(com.assistantrh.assistant_rh_api.repository.NotificationRepository.class);
+        service.setNotifications(notifications);
+        when(affectationRepository.findActiveByEmployeId(4)).thenReturn(Map.of("poste_id", 5, "service_id", 2));
+        when(posteService.getPosteById(9L)).thenReturn(Map.of("intitule", "Assistant RH", "service_id", 2));
+        when(affectationRepository.nomAgent(4)).thenReturn("Lova RAKOTO");
+        when(affectationRepository.niveauDuPoste(5)).thenReturn(2);
+        when(affectationRepository.niveauDuPoste(9)).thenReturn(0);
+
+        String avertissement = service.avertissementDescente(4, 9).orElseThrow();
+        service.notifierDescente(4, 7, 9, avertissement);
+
+        org.junit.jupiter.api.Assertions.assertEquals("Lova RAKOTO, chef de service, passerait au niveau agent sur le"
+                + " poste « Assistant RH » : une descente de 2 niveaux.", avertissement);
+        verify(notifications).notifierAvertissement(eq(4), eq(7), eq("Descente de niveau"), eq(avertissement),
+                org.mockito.ArgumentMatchers.startsWith("descente:4:9:"));
+    }
+
+    @Test
     void annulerUnDepartDontUnAutreAgentAttendLaPlaceEstEmpeche() {
         titulaireDuPoste8();
         when(affectationRepository.placeManquante(8, 4, null)).thenReturn(Optional.empty());

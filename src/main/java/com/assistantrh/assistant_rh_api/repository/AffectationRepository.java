@@ -236,6 +236,21 @@ public class AffectationRepository {
         return total == null ? 0 : total;
     }
 
+    /** Le niveau d'un poste dans l'organigramme (fonction niveau_poste) ; 0 sans poste. */
+    public int niveauDuPoste(Integer posteId) {
+        if (posteId == null) {
+            return 0;
+        }
+        Integer niveau = jdbcTemplate.queryForObject("SELECT niveau_poste(?)", Integer.class, posteId);
+        return niveau == null ? 0 : niveau;
+    }
+
+    /** Le prénom et le nom de l'agent. */
+    public String nomAgent(Integer employeId) {
+        return jdbcTemplate.queryForList("SELECT BTRIM(CONCAT_WS(' ', prenom, nom)) FROM employe WHERE id = ?",
+                String.class, employeId).stream().findFirst().orElse("L'agent");
+    }
+
     /** Un agent attendu sur un poste : son nom et le jour de son arrivée. */
     public record ArriveePrevue(Integer employeId, String agent, java.time.LocalDate jour) {
     }

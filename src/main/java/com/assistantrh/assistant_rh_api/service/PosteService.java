@@ -139,12 +139,34 @@ public class PosteService {
         if (employeId == null) {
             throw new IllegalArgumentException("Choisissez un agent.");
         }
+        empechementSuccesseur(posteId, employeId).ifPresent(raison -> {
+            throw new IllegalArgumentException(raison);
+        });
         List<Map<String, Object>> resultat = evaluerPourPoste(posteId, employeId);
         if (resultat.isEmpty()) {
             throw new IllegalArgumentException(
                     "Cet agent ne peut pas être choisi : il occupe déjà ce poste, ou il n'est plus en activité.");
         }
         return resultat.get(0);
+    }
+
+    /**
+     * Ce qui empêche cet agent d'être candidat à ce poste : un poste de chef pour qui ne
+     * peut pas diriger, ou une montée de plus d'un niveau. Vide s'il peut l'être.
+     */
+    public java.util.Optional<String> empechementSuccesseur(Long posteId, Integer employeId) {
+        Map<String, Object> poste = posteId == null ? null : posteRepository.findById(posteId);
+        if (affectations == null || poste == null || employeId == null) {
+            return java.util.Optional.empty();
+        }
+        java.util.Optional<String> direction = affectations.empechementDirectionAgent(employeId, posteId.intValue());
+        if (direction.isPresent()) {
+            return direction;
+        }
+        Map<String, Object> actuelle = affectations.findActiveByEmployeId(employeId);
+        Integer posteActuel = actuelle == null || !(actuelle.get("poste_id") instanceof Number n) ? null : n.intValue();
+        return NiveauPoste.empechementMontee(affectations.niveauDuPoste(posteActuel),
+                affectations.niveauDuPoste(posteId.intValue()), String.valueOf(poste.get("intitule")));
     }
 
     /**

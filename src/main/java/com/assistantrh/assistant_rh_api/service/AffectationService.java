@@ -31,6 +31,14 @@ public class AffectationService {
         this.plansReleve = plansReleve;
     }
 
+    /** Les notifications (facultatif : absent dans les tests unitaires qui n'en ont pas besoin). */
+    private com.assistantrh.assistant_rh_api.repository.NotificationRepository notifications;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setNotifications(com.assistantrh.assistant_rh_api.repository.NotificationRepository notifications) {
+        this.notifications = notifications;
+    }
+
     private final AffectationRepository affectationRepository;
     private final EmployeRepository employeRepository;
     private final ActiviteService activiteService;
@@ -253,6 +261,10 @@ public class AffectationService {
         if (direction.isPresent()) {
             return direction;
         }
+        Optional<String> montee = empechementNiveau(employeId, posteId, String.valueOf(poste.get("intitule")));
+        if (montee.isPresent()) {
+            return montee;
+        }
         LocalDate debutActuel = toLocalDate(actuelle.get("date_debut"));
         if (dateEffet != null && debutActuel != null && !dateEffet.isAfter(debutActuel)) {
             return Optional.of("La date d'effet doit être postérieure au début de l'affectation actuelle (le "
@@ -297,6 +309,34 @@ public class AffectationService {
                 .map(manque -> manque.arrivee().agent() + " est attendu sur le poste « " + occupation.get("intitule")
                         + " »" + leJour(manque.arrivee().jour()) + " et compte sur la place que libère ce départ : "
                         + "annulez d'abord son arrivée.");
+    }
+
+    /** Le refus d'une montée de plus d'un niveau vers ce poste ; vide sinon. */
+    public Optional<String> empechementNiveau(Integer employeId, Integer posteId, String intitule) {
+        return NiveauPoste.empechementMontee(affectationRepository.niveauDuPoste(posteActuel(employeId)),
+                affectationRepository.niveauDuPoste(posteId), intitule);
+    }
+
+    /** L'avertissement si l'agent descend de niveau en prenant ce poste ; vide sinon. */
+    public Optional<String> avertissementDescente(Integer employeId, Integer posteId) {
+        if (employeId == null || posteId == null) {
+            return Optional.empty();
+        }
+        Map<String, Object> poste = posteService.getPosteById(Long.valueOf(posteId));
+        if (poste == null) {
+            return Optional.empty();
+        }
+        return NiveauPoste.avertissementDescente(affectationRepository.nomAgent(employeId),
+                affectationRepository.niveauDuPoste(posteActuel(employeId)),
+                affectationRepository.niveauDuPoste(posteId), String.valueOf(poste.get("intitule")));
+    }
+
+    /** Prévient le chef du Service du Personnel d'une descente de niveau décidée ou demandée. */
+    public void notifierDescente(Integer employeId, Integer acteurId, Integer posteId, String avertissement) {
+        if (notifications != null) {
+            notifications.notifierAvertissement(employeId, acteurId, "Descente de niveau", avertissement,
+                    "descente:" + employeId + ":" + posteId + ":" + LocalDate.now());
+        }
     }
 
     /** « le 15/01/2027 », précédé d'une espace ; rien sans date. */

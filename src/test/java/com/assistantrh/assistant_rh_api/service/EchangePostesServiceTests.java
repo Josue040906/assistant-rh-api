@@ -56,6 +56,19 @@ class EchangePostesServiceTests {
     }
 
     @Test
+    void unEchangeSeFaitEntreDeuxPostesDuMemeNiveau() {
+        when(affectations.findActiveByEmployeId(4)).thenReturn(Map.of("poste_id", 5, "service_id", 2, "poste", "Chef de service"));
+        when(affectations.findActiveByEmployeId(402)).thenReturn(Map.of("poste_id", 64, "service_id", 1, "poste", "Directeur"));
+        when(affectations.niveauDuPoste(5)).thenReturn(2);
+        when(affectations.niveauDuPoste(64)).thenReturn(3);
+
+        assertEquals("Un échange de postes se fait entre deux postes du même niveau : « Chef de service » est un poste"
+                        + " de chef de service, « Directeur » un poste de directeur.",
+                assertThrows(IllegalArgumentException.class, () -> service.creer(4, 402, date, null, null, 5)).getMessage());
+        verify(affectations, never()).pendantUnEchange(any(), any());
+    }
+
+    @Test
     void unAgentNeSEchangePasAvecLuiMeme() {
         assertThrows(IllegalArgumentException.class, () -> service.creer(43, 43, date, null, null, 5));
     }

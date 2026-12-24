@@ -427,8 +427,12 @@ public class PosteRepository {
             WHERE agent_en_activite(e.id)
               AND a.poste_id IS DISTINCT FROM cible.id
               AND (?::int IS NULL OR e.id = ?)
+              -- La liste ne propose que des candidats possibles : une montée d'un niveau au plus,
+              -- et pour un poste de chef, un agent qui peut diriger (ni stagiaire ni contractuel).
+              AND (?::int IS NOT NULL OR (niveau_poste(a.poste_id) + 1 >= niveau_poste(cible.id)
+                   AND (niveau_poste(cible.id) = 0 OR COALESCE(te.peut_diriger, FALSE))))
             ORDER BY e.id
-            """, posteId, employeId, employeId);
+            """, posteId, employeId, employeId, employeId);
     }
 
     /** Les titulaires actuels du poste et le jour où chacun pourra partir. */
