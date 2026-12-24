@@ -34,7 +34,7 @@ public class VoieHierarchique {
                 voie.put("sousCouvertDe", fonction.toString());
             }
         }
-        responsables.directeurGeneral().ifPresent(dg -> {
+        responsables.directeurGeneral().filter(dg -> dg.get("poste_id") != null).ifPresent(dg -> {
             Object titulaire = dg.get("employe_id");
             if (titulaire == null || !Objects.equals(((Number) titulaire).intValue(), employeId)) {
                 voie.put("directeurGeneral", nom(dg));

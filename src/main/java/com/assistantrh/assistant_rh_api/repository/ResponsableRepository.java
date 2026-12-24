@@ -73,14 +73,18 @@ public class ResponsableRepository {
                 """, employeId);
     }
 
-    /** Le Directeur Général : son poste et son titulaire en activité (vide si le poste est libre). */
+    /**
+     * La DGBF et son Directeur Général : sigle, nom, poste et titulaire en activité
+     * (poste_id vide si aucun poste n'est désigné, employe_id vide si le poste est libre).
+     */
     public java.util.Optional<Map<String, Object>> directeurGeneral() {
         return jdbcTemplate.queryForList("""
-                SELECT r.poste_id, p.intitule AS poste, t.id AS employe_id, t.nom, t.prenom
-                FROM responsabilite r
-                JOIN poste p ON p.id = r.poste_id
+                SELECT o.sigle, o.nom AS organisation, r.poste_id, p.intitule AS poste,
+                       t.id AS employe_id, t.matricule, t.nom, t.prenom, t.photo
+                FROM organisation o
+                LEFT JOIN responsabilite r ON r.niveau = 'GENERALE'
+                LEFT JOIN poste p ON p.id = r.poste_id
                 """ + TITULAIRE + """
-                WHERE r.niveau = 'GENERALE'
                 """).stream().findFirst();
     }
 

@@ -17,6 +17,27 @@ class OrganisationServiceTests {
     private final OrganisationService service = new OrganisationService(repository, responsables);
 
     @Test
+    void laDirectionGeneraleDonneSonNomEtSonDirecteur() {
+        Map<String, Object> dg = new java.util.HashMap<>();
+        dg.put("sigle", "DGBF");
+        dg.put("organisation", "Direction Générale du Budget et des Finances");
+        dg.put("poste_id", 84);
+        dg.put("poste", "Directeur Général");
+        dg.put("employe_id", 402);
+        dg.put("prenom", "Tojo");
+        dg.put("nom", "RANDRIANARISOA");
+        when(responsables.directeurGeneral()).thenReturn(java.util.Optional.of(dg));
+
+        Map<String, Object> resultat = service.directionGenerale();
+
+        assertEquals("DGBF", resultat.get("sigle"));
+        assertEquals("Direction Générale du Budget et des Finances", resultat.get("nom"));
+        Map<?, ?> chef = (Map<?, ?>) resultat.get("chef");
+        assertEquals("Directeur Général", chef.get("poste"));
+        assertEquals(402, ((Map<?, ?>) chef.get("agent")).get("id"));
+    }
+
+    @Test
     void listeLesDirectionsDepuisLeRepository() {
         List<Map<String, Object>> directions = List.of(Map.of("id", 1, "nom", "Direction A"));
         when(repository.listerDirections("Finances")).thenReturn(directions);

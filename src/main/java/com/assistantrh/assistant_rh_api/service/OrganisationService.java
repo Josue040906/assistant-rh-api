@@ -74,6 +74,28 @@ public class OrganisationService {
     }
 
     /**
+     * La DGBF, en haut de l'organigramme : son sigle, son nom et son Directeur
+     * Général (poste et titulaire, ou poste libre). Vide si elle n'est pas enregistrée.
+     */
+    public Map<String, Object> directionGenerale() {
+        Map<String, Object> resultat = new LinkedHashMap<>();
+        responsables.directeurGeneral().ifPresent(dg -> {
+            resultat.put("sigle", dg.get("sigle"));
+            resultat.put("nom", dg.get("organisation"));
+            if (dg.get("poste_id") == null) {
+                resultat.put("chef", null);
+                return;
+            }
+            Map<String, Object> chef = new LinkedHashMap<>();
+            chef.put("poste_id", dg.get("poste_id"));
+            chef.put("poste", dg.get("poste"));
+            chef.put("agent", dg.get("employe_id") == null ? null : agent(dg));
+            resultat.put("chef", chef);
+        });
+        return resultat;
+    }
+
+    /**
      * L'organisation complète, de la direction à la division, avec pour chaque
      * structure son chef (poste désigné et titulaire, ou poste libre), son effectif
      * et ses places libres. Le directeur compte dans sa direction, un chef de

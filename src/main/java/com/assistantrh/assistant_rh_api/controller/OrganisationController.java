@@ -43,6 +43,12 @@ public class OrganisationController {
         }
     }
 
+    /** La DGBF et son Directeur Général, en haut de l'organigramme. */
+    @GetMapping("/direction-generale")
+    public Map<String, Object> directionGenerale() {
+        return organisationService.directionGenerale();
+    }
+
     /** L'organisation complète : directions, services, divisions, chefs, effectifs et places libres. */
     @GetMapping("/structure")
     public List<Map<String, Object>> structure() {

@@ -20,6 +20,7 @@ class VoieHierarchiqueTests {
 
     private static Map<String, Object> directeur(Integer employeId) {
         Map<String, Object> dg = new HashMap<>();
+        dg.put("poste_id", 84);
         dg.put("employe_id", employeId);
         dg.put("prenom", employeId == null ? null : "Tojo");
         dg.put("nom", employeId == null ? null : "RANDRIANARISOA");
