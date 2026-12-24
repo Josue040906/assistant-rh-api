@@ -80,6 +80,37 @@ public class DiplomeController {
     ) {
     }
 
+    public record ValidationEtablissementRequest(String nom, String ville, Integer niveauId, Integer domaineId) {
+    }
+
+    /** Les établissements proposés qui attendent une validation. */
+    @GetMapping("/api/referentiels/etablissements/a-valider")
+    public Map<String, Object> etablissementsAValider(
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId
+    ) {
+        return diplomeService.etablissementsAValider(acteurId);
+    }
+
+    @PostMapping("/api/referentiels/etablissements/{id:\\d+}/validation")
+    public Map<String, String> validerEtablissement(
+            @PathVariable Integer id,
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId,
+            @RequestBody ValidationEtablissementRequest request
+    ) {
+        diplomeService.validerEtablissement(acteurId, id, request.nom(), request.ville(),
+                request.niveauId(), request.domaineId());
+        return Map.of("message", "Établissement validé : il est proposé dans le formulaire des diplômes.");
+    }
+
+    @DeleteMapping("/api/referentiels/etablissements/{id:\\d+}/proposition")
+    public Map<String, String> refuserEtablissement(
+            @PathVariable Integer id,
+            @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE) Integer acteurId
+    ) {
+        diplomeService.refuserEtablissement(acteurId, id);
+        return Map.of("message", "Proposition refusée et retirée.");
+    }
+
     @PostMapping("/api/referentiels/etablissements/demandes")
     public ResponseEntity<Map<String, String>> demanderAjoutEtablissement(
             @RequestAttribute(ApiAuthenticationInterceptor.USER_ID_ATTRIBUTE)

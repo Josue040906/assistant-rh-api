@@ -158,4 +158,58 @@ class DiplomeServiceTests {
                 any(), any(), any(), any()
         );
     }
+
+    @Test
+    void leChefValideUnEtablissementProposeEtLeRattacheAUnNiveauEtUnDomaine() {
+        when(utilisateurRepository.estChefActif(5)).thenReturn(true);
+        when(diplomeRepository.niveauExiste(2)).thenReturn(true);
+        when(diplomeRepository.domaineActif(3)).thenReturn(true);
+        when(diplomeRepository.validerEtablissement(40, "Institut X", "Toamasina")).thenReturn(1);
+
+        service.validerEtablissement(5, 40, "  Institut X ", "Toamasina", 2, 3);
+
+        verify(diplomeRepository).ajouterOffreFormation(2, 3, 40);
+    }
+
+    @Test
+    void seulLeChefValideOuRefuseUnEtablissementPropose() {
+        when(utilisateurRepository.estChefActif(4)).thenReturn(false);
+
+        assertThrows(com.assistantrh.assistant_rh_api.exception.AccesRefuseException.class,
+                () -> service.validerEtablissement(4, 40, "Institut X", null, 2, 3));
+        assertThrows(com.assistantrh.assistant_rh_api.exception.AccesRefuseException.class,
+                () -> service.refuserEtablissement(4, 40));
+        verify(diplomeRepository, never()).supprimerEtablissementAValider(any());
+    }
+
+    @Test
+    void valider_sansNiveauOuDomaine_ouDejaTraite_estRefuse() {
+        when(utilisateurRepository.estChefActif(5)).thenReturn(true);
+        when(diplomeRepository.niveauExiste(2)).thenReturn(true);
+        when(diplomeRepository.domaineActif(3)).thenReturn(true);
+
+        assertEquals("Choisissez le niveau du diplôme.", assertThrows(IllegalArgumentException.class,
+                () -> service.validerEtablissement(5, 40, "Institut X", null, null, 3)).getMessage());
+        assertEquals("Choisissez le domaine du diplôme.", assertThrows(IllegalArgumentException.class,
+                () -> service.validerEtablissement(5, 40, "Institut X", null, 2, null)).getMessage());
+        when(diplomeRepository.validerEtablissement(40, "Institut X", null)).thenReturn(0);
+        assertEquals("Cet établissement n'attend plus de validation.", assertThrows(IllegalArgumentException.class,
+                () -> service.validerEtablissement(5, 40, "Institut X", null, 2, 3)).getMessage());
+        when(diplomeRepository.validerEtablissement(41, "Université A", null)).thenThrow(new DuplicateKeyException("nom"));
+        assertEquals("Un autre établissement porte déjà ce nom.", assertThrows(IllegalArgumentException.class,
+                () -> service.validerEtablissement(5, 41, "Université A", null, 2, 3)).getMessage());
+        verify(diplomeRepository, never()).ajouterOffreFormation(any(), any(), any());
+    }
+
+    @Test
+    void refuserSupprimeSeulementUnePropositionEnAttente() {
+        when(utilisateurRepository.estChefActif(5)).thenReturn(true);
+        when(diplomeRepository.findEtablissementsAValider())
+                .thenReturn(java.util.List.of(Map.of("id", 40, "nom", "Institut X")));
+        when(diplomeRepository.supprimerEtablissementAValider(40)).thenReturn(1);
+
+        service.refuserEtablissement(5, 40);
+        assertThrows(IllegalArgumentException.class, () -> service.refuserEtablissement(5, 12));
+        verify(diplomeRepository, never()).supprimerEtablissementAValider(12);
+    }
 }

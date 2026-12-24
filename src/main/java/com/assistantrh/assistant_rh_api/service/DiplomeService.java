@@ -184,6 +184,66 @@ public class DiplomeService {
         }
     }
 
+    /** Les propositions à valider, avec les niveaux et domaines où les rattacher. */
+    public Map<String, Object> etablissementsAValider(Integer acteurId) {
+        verifierActeur(acteurId);
+        return Map.of(
+                "etablissements", diplomeRepository.findEtablissementsAValider(),
+                "niveaux", diplomeRepository.findNiveauxFormulaire(),
+                "domaines", diplomeRepository.findDomainesActifs()
+        );
+    }
+
+    /**
+     * Valide une proposition : nom et ville éventuellement corrigés, et le niveau et le
+     * domaine du diplôme, sans quoi l'établissement n'apparaîtrait dans aucun formulaire.
+     */
+    @Transactional
+    public void validerEtablissement(Integer acteurId, Integer id, String nom, String ville,
+                                     Integer niveauId, Integer domaineId) {
+        verifierChef(acteurId);
+        String nomNormalise = validerTexte(nom, "Le nom de l'établissement", 250, true);
+        String villeNormalisee = validerTexte(ville, "La ville", 150, false);
+        if (niveauId == null || !diplomeRepository.niveauExiste(niveauId)) {
+            throw new IllegalArgumentException("Choisissez le niveau du diplôme.");
+        }
+        if (domaineId == null || !diplomeRepository.domaineActif(domaineId)) {
+            throw new IllegalArgumentException("Choisissez le domaine du diplôme.");
+        }
+        int valides;
+        try {
+            valides = diplomeRepository.validerEtablissement(id, nomNormalise, villeNormalisee);
+        } catch (DuplicateKeyException doublon) {
+            throw new IllegalArgumentException("Un autre établissement porte déjà ce nom.");
+        }
+        if (valides != 1) {
+            throw new IllegalArgumentException("Cet établissement n'attend plus de validation.");
+        }
+        diplomeRepository.ajouterOffreFormation(niveauId, domaineId, id);
+        activiteService.enregistrer(acteurId, null, "VALIDATION",
+                "Validation de l'établissement proposé « " + nomNormalise + " »");
+    }
+
+    /** Refuse une proposition : elle est supprimée. */
+    @Transactional
+    public void refuserEtablissement(Integer acteurId, Integer id) {
+        verifierChef(acteurId);
+        List<Map<String, Object>> propositions = diplomeRepository.findEtablissementsAValider();
+        String nom = propositions.stream().filter(ligne -> String.valueOf(id).equals(String.valueOf(ligne.get("id"))))
+                .map(ligne -> String.valueOf(ligne.get("nom"))).findFirst().orElse(null);
+        if (nom == null || diplomeRepository.supprimerEtablissementAValider(id) != 1) {
+            throw new IllegalArgumentException("Cet établissement n'attend plus de validation.");
+        }
+        activiteService.enregistrer(acteurId, null, "MODIFICATION",
+                "Refus de l'établissement proposé « " + nom + " »");
+    }
+
+    private void verifierChef(Integer acteurId) {
+        if (acteurId == null || acteurId <= 0 || !utilisateurRepository.estChefActif(acteurId)) {
+            throw new AccesRefuseException("Seul le chef du Service du Personnel valide les établissements proposés.");
+        }
+    }
+
     private void verifierActeur(Integer acteurId) {
         if (acteurId == null || acteurId <= 0
                 || !utilisateurRepository.estAgentSpersActif(acteurId)) {

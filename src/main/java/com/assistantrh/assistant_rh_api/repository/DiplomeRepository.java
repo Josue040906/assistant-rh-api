@@ -139,6 +139,58 @@ public class DiplomeRepository {
                 """, nom, ville);
     }
 
+    /** Les établissements proposés qui attendent la validation du chef du Service du Personnel. */
+    public List<Map<String, Object>> findEtablissementsAValider() {
+        return jdbcTemplate.queryForList("""
+                SELECT id, nom, ville
+                FROM etablissement
+                WHERE statut_validation = 'A_VALIDER'
+                ORDER BY lower(nom)
+                """);
+    }
+
+    /** Tous les domaines d'étude actifs, pour rattacher un établissement validé. */
+    public List<Map<String, Object>> findDomainesActifs() {
+        return jdbcTemplate.queryForList("""
+                SELECT id, libelle
+                FROM domaine_etude
+                WHERE actif
+                ORDER BY libelle
+                """);
+    }
+
+    public boolean domaineActif(Integer domaineId) {
+        Boolean found = jdbcTemplate.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM domaine_etude WHERE id = ? AND actif)",
+                Boolean.class, domaineId
+        );
+        return Boolean.TRUE.equals(found);
+    }
+
+    /** Valide une proposition (nom et ville corrigés) ; 0 si elle n'attend plus. */
+    public int validerEtablissement(Integer id, String nom, String ville) {
+        return jdbcTemplate.update("""
+                UPDATE etablissement
+                SET nom = ?, ville = ?, actif = TRUE, statut_validation = 'VALIDE'
+                WHERE id = ? AND statut_validation = 'A_VALIDER'
+                """, nom, ville, id);
+    }
+
+    /** L'établissement propose ce niveau et ce domaine : il apparaît alors dans le formulaire des diplômes. */
+    public void ajouterOffreFormation(Integer niveauId, Integer domaineId, Integer etablissementId) {
+        jdbcTemplate.update("""
+                INSERT INTO offre_formation (niveau_id, domaine_id, etablissement_id, actif)
+                VALUES (?, ?, ?, TRUE)
+                ON CONFLICT (niveau_id, domaine_id, etablissement_id) DO UPDATE SET actif = TRUE
+                """, niveauId, domaineId, etablissementId);
+    }
+
+    /** Refuse une proposition : elle est supprimée. Un établissement validé ne l'est jamais. */
+    public int supprimerEtablissementAValider(Integer id) {
+        return jdbcTemplate.update(
+                "DELETE FROM etablissement WHERE id = ? AND statut_validation = 'A_VALIDER'", id);
+    }
+
     public boolean verrouillerEmploye(Integer employeId) {
         ResultSetExtractor<Boolean> extractor = resultSet -> resultSet.next();
         return jdbcTemplate.query("""
