@@ -526,6 +526,41 @@ public class SituationCarriereRepository {
             """);
     }
 
+    /**
+     * Les échelons plus bas que celui-ci dans le même parcours, qui ont un indice dans
+     * cette catégorie : du plus proche au plus bas (une rétrogradation).
+     */
+    public List<Map<String, Object>> findEchelonsInferieurs(Integer echelonId, Integer categorieId) {
+        return jdbcTemplate.queryForList("""
+            SELECT ec.id AS echelon_id, ec.code, ec.libelle, cl.libelle AS classe, ec.ordre AS echelon, gi.indice
+            FROM echelon actuel
+            JOIN classe cla ON cla.id = actuel.classe_id
+            JOIN classe cl ON cl.parcours_id = cla.parcours_id
+            JOIN echelon ec ON ec.classe_id = cl.id
+            JOIN grille_indiciaire gi ON gi.echelon_id = ec.id AND gi.categorie_id = ?
+            WHERE actuel.id = ?
+              AND (cl.ordre < cla.ordre OR (cl.ordre = cla.ordre AND ec.ordre < actuel.ordre))
+            ORDER BY cl.ordre DESC, ec.ordre DESC
+            """, categorieId, echelonId);
+    }
+
+    /** L'agent est-il encore en activité (ni retraité ni parti) ? */
+    public boolean enActivite(Integer employeId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT agent_en_activite(?)", Boolean.class, employeId));
+    }
+
+    /** Garde la trace d'une rétrogradation, avec sa décision et son motif. */
+    public int creerRetrogradation(Integer employeId, Integer situationAvantId, Integer situationApresId,
+                                   Date dateEffet, String referenceActe, String motif) {
+        return jdbcTemplate.update("""
+                INSERT INTO avancement (
+                    employe_id, type_avancement, situation_avant_id, situation_apres_id, date_demande,
+                    date_proposition, date_decision, date_effet, statut, reference_acte, observation
+                )
+                VALUES (?, 'Rétrogradation', ?, ?, CURRENT_DATE, CURRENT_DATE, CURRENT_DATE, ?, 'DECIDE', ?, ?)
+                """, employeId, situationAvantId, situationApresId, dateEffet, referenceActe, motif);
+    }
+
     /** Les grades d'un parcours, avec leur indice dans la colonne de cette catégorie, du plus bas au plus haut. */
     public List<Map<String, Object>> findGradesDuParcours(String parcoursCode, Integer categorieId) {
         return jdbcTemplate.queryForList("""

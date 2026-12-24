@@ -41,6 +41,7 @@ public class DecisionProgrammeeRepository {
                 WHEN 'AVANCEMENT' THEN 'Avancement d''échelon'
                 WHEN 'TITULARISATION' THEN 'Titularisation'
                 WHEN 'RECLASSEMENT' THEN 'Reclassement'
+                WHEN 'RETROGRADATION' THEN 'Rétrogradation'
                 WHEN 'MUTATION' THEN 'Mutation'
                 WHEN 'RETRAITE' THEN 'Départ à la retraite'
                 ELSE 'Départ'

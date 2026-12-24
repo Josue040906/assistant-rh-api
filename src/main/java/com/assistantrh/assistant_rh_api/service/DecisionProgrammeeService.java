@@ -50,6 +50,14 @@ public class DecisionProgrammeeService {
         return ConcurrenceOperations.accord(typeCode, participe);
     }
 
+    private RetrogradationService retrogradationService;
+
+    /** La rétrogradation (facultative : absente dans les tests unitaires qui n'en ont pas besoin). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRetrogradationService(RetrogradationService retrogradationService) {
+        this.retrogradationService = retrogradationService;
+    }
+
     private final DecisionProgrammeeRepository repository;
     private final UtilisateurRepository utilisateurRepository;
     private final DocumentRhRepository documentRhRepository;
@@ -206,6 +214,9 @@ public class DecisionProgrammeeService {
                         ? Optional.empty() : Optional.of(String.valueOf(analyse.get("raison")));
             }
             case "RECLASSEMENT" -> reclassementService.empechement(employeId);
+            case "RETROGRADATION" -> retrogradationService == null
+                    ? Optional.of("La rétrogradation n'est pas disponible.")
+                    : retrogradationService.empechement(employeId, entier(donnees.get("echelonId")), effet);
             // La place est vérifiée à la date d'effet : un titulaire qui part avant la libère.
             case "MUTATION" -> donnees.get("posteId") == null || donnees.get("serviceId") == null
                     ? Optional.of("Choisissez le service et le poste de la nouvelle affectation.")
@@ -531,6 +542,8 @@ public class DecisionProgrammeeService {
             case "AVANCEMENT" -> avancementService.confirmer(employeId, acteurId, effet, reference);
             case "TITULARISATION" -> titularisationService.titulariser(employeId, acteurId, effet, reference);
             case "RECLASSEMENT" -> reclassementService.confirmer(employeId, acteurId, effet, reference);
+            case "RETROGRADATION" -> retrogradationService.appliquer(employeId, acteurId,
+                    entier(donnees.get("echelonId")), effet, reference, texte(donnees.get("motif")));
             case "MUTATION" -> affectationService.modifierAffectation(employeId, acteurId,
                     entier(donnees.get("posteId")), entier(donnees.get("serviceId")),
                     effet, reference, texte(donnees.get("observation")));

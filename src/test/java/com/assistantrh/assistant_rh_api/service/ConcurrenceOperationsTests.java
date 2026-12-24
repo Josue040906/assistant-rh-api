@@ -211,7 +211,7 @@ class ConcurrenceOperationsTests {
     void laRegleSeLitDansLesTables() {
         Map<String, Object> grade = ConcurrenceOperations.regles().stream()
                 .filter(regle -> "RECLASSEMENT".equals(regle.get("operation"))).findFirst().orElseThrow();
-        assertEquals(List.of("AVANCEMENT", "RECLASSEMENT", "TITULARISATION"), grade.get("gele"));
+        assertEquals(List.of("AVANCEMENT", "RECLASSEMENT", "RETROGRADATION", "TITULARISATION"), grade.get("gele"));
         Map<String, Object> conge = ConcurrenceOperations.regles().stream()
                 .filter(regle -> "CONGE".equals(regle.get("operation"))).findFirst().orElseThrow();
         assertEquals(List.of(), conge.get("gele"));

@@ -56,6 +56,7 @@ public class ConcurrenceOperations {
     static final Map<String, Domaine> DOMAINES = Map.of(
             "AVANCEMENT", Domaine.GRADE,
             "RECLASSEMENT", Domaine.GRADE,
+            "RETROGRADATION", Domaine.GRADE,
             "TITULARISATION", Domaine.GRADE,
             "MUTATION", Domaine.AFFECTATION,
             "RETRAITE", Domaine.FIN_DE_CARRIERE,
@@ -71,11 +72,13 @@ public class ConcurrenceOperations {
 
     /** Les opérations, dans l'ordre où l'état de l'agent les présente. */
     public static final List<String> OPERATIONS = List.of(
-            "AVANCEMENT", "RECLASSEMENT", "TITULARISATION", "MUTATION", "RETRAITE", "DEPART", "CONGE");
+            "AVANCEMENT", "RECLASSEMENT", "RETROGRADATION", "TITULARISATION", "MUTATION", "RETRAITE", "DEPART",
+            "CONGE");
 
     private static final Map<String, String> NOMS = Map.of(
             "AVANCEMENT", "d'avancement",
             "RECLASSEMENT", "de reclassement",
+            "RETROGRADATION", "de rétrogradation",
             "TITULARISATION", "de titularisation",
             "MUTATION", "de mutation",
             "RETRAITE", "de retraite",
@@ -86,12 +89,13 @@ public class ConcurrenceOperations {
     static final Map<String, String> DECISIONS = Map.of(
             "AVANCEMENT", "L'avancement d'échelon",
             "RECLASSEMENT", "Le reclassement",
+            "RETROGRADATION", "La rétrogradation",
             "TITULARISATION", "La titularisation",
             "MUTATION", "La mutation",
             "RETRAITE", "Le départ à la retraite",
             "DEPART", "Le départ");
 
-    private static final Set<String> FEMININS = Set.of("TITULARISATION", "MUTATION");
+    private static final Set<String> FEMININS = Set.of("TITULARISATION", "MUTATION", "RETROGRADATION");
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     /** Une opération engagée : une demande ouverte ou une décision programmée. */
