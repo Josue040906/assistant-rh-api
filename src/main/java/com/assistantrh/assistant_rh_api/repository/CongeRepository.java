@@ -12,24 +12,22 @@ import java.util.Optional;
 @Repository
 public class CongeRepository {
     /**
-     * Jours de congé acquis à un jour donné : le rythme mensuel (donnée du type
-     * CONGE) × les mois complets écoulés depuis le 1er janvier de ce jour, ou
-     * depuis l'embauche si elle est plus récente. Remis à zéro chaque 1er janvier.
-     * e : l'agent, td : le type de document CONGE, ? : le jour.
+     * Jours de congé acquis au jour donné : le nombre de jours par mois (réglage du
+     * type CONGE) × les mois commencés depuis le 1er janvier, ou depuis l'embauche si
+     * elle est dans l'année. Le mois en cours compte : 2,5 jours en janvier, 30 en décembre.
+     * Remis à zéro chaque 1er janvier. e : l'agent, td : le type CONGE, jour : une date SQL.
      */
-    static final String ACQUIS = """
-            td.jours_conge_par_mois * GREATEST(0,
-                EXTRACT(YEAR FROM age(?::date, GREATEST(date_trunc('year', ?::date)::date, e.date_embauche))) * 12
-                + EXTRACT(MONTH FROM age(?::date, GREATEST(date_trunc('year', ?::date)::date, e.date_embauche))))""";
+    static String acquisAu(String jour) {
+        String debut = "GREATEST(date_trunc('year', " + jour + ")::date, e.date_embauche)";
+        return "td.jours_conge_par_mois * (CASE WHEN " + debut + " > " + jour + " THEN 0 ELSE"
+                + " (EXTRACT(YEAR FROM " + jour + ") - EXTRACT(YEAR FROM " + debut + ")) * 12"
+                + " + EXTRACT(MONTH FROM " + jour + ") - EXTRACT(MONTH FROM " + debut + ") + 1 END)";
+    }
 
-    /**
-     * Solde de congé du jour d'un agent (e) — une seule définition, partagée par la
-     * recherche et le point du jour.
-     * Solde de congé du jour : acquis dans l'année moins pris dans l'année (droits remis à zéro au 1er janvier). */
+    /** Solde de congé du jour d'un agent (e) : acquis moins pris dans l'année (recherche et point du jour). */
     public static final String SOLDE_CONGE = """
-            (SELECT FLOOR(td.jours_conge_par_mois * GREATEST(0,
-                        EXTRACT(YEAR FROM age(CURRENT_DATE, GREATEST(date_trunc('year', CURRENT_DATE)::date, e.date_embauche))) * 12
-                        + EXTRACT(MONTH FROM age(CURRENT_DATE, GREATEST(date_trunc('year', CURRENT_DATE)::date, e.date_embauche)))))::int
+            (SELECT FLOOR(""" + acquisAu("CURRENT_DATE") + """
+            )::int
                     - COALESCE((SELECT SUM(cg.jours) FROM conge cg WHERE cg.employe_id = e.id
                                   AND EXTRACT(YEAR FROM cg.date_debut) = EXTRACT(YEAR FROM CURRENT_DATE)), 0)
              FROM type_document td WHERE td.code = 'CONGE')""";
@@ -45,15 +43,16 @@ public class CongeRepository {
         Date d = Date.valueOf(jour);
         return jdbcTemplate.queryForList("""
                 SELECT td.jours_conge_par_mois AS jours_par_mois,
-                       """ + ACQUIS + """
+                       """ + acquisAu("j.jour") + """
                  AS acquis,
                        COALESCE((SELECT SUM(c.jours) FROM conge c
                                  WHERE c.employe_id = e.id
-                                   AND EXTRACT(YEAR FROM c.date_debut) = EXTRACT(YEAR FROM ?::date)), 0) AS pris
+                                   AND EXTRACT(YEAR FROM c.date_debut) = EXTRACT(YEAR FROM j.jour)), 0) AS pris
                 FROM employe e
                 CROSS JOIN type_document td
+                CROSS JOIN (SELECT ?::date AS jour) j
                 WHERE e.id = ? AND td.code = 'CONGE' AND td.jours_conge_par_mois IS NOT NULL
-                """, d, d, d, d, d, employeId).stream().findFirst();
+                """, d, employeId).stream().findFirst();
     }
 
     /** Les congés de l'agent qui touchent cette année, du plus récent au plus ancien. */
@@ -113,7 +112,7 @@ public class CongeRepository {
                 ) j
                 WHERE e.id = ? AND td.code = 'CONGE' AND td.jours_conge_par_mois IS NOT NULL
                   AND EXTRACT(YEAR FROM j.jour) = EXTRACT(YEAR FROM j.jour + (? - 1))
-                  AND (""" + ACQUIS.replace("?::date", "j.jour") + """
+                  AND (""" + acquisAu("j.jour") + """
                 )
                       - COALESCE((SELECT SUM(c.jours) FROM conge c WHERE c.employe_id = e.id
                                    AND EXTRACT(YEAR FROM c.date_debut) = EXTRACT(YEAR FROM j.jour)), 0)
