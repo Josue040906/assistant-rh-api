@@ -101,6 +101,13 @@ public class PdfDocumentGenerator {
                 new Paragraph("À l'attention de : " + contenu.destinataire(), texteNormal);
         destinataire.setSpacingBefore(12);
         document.add(destinataire);
+        ajouterLigneOptionnelle(
+                document,
+                "Sous couvert de : ",
+                contenu.sousCouvert(),
+                texteNormal,
+                texteNormal
+        );
 
         ajouterLigne(document, "Objet : ", contenu.objet(), texteGras, texteNormal);
 
@@ -131,16 +138,41 @@ public class PdfDocumentGenerator {
         date.setSpacingBefore(24);
         document.add(date);
 
-        PdfPTable signature = new PdfPTable(1);
-        signature.setWidthPercentage(42);
+        ajouterSignatures(document, contenu.directeurGeneral(), texteGras, texteNormal);
+    }
+
+    /**
+     * La case de signature de l'agent, et à côté celle du Directeur Général
+     * quand la lettre en a une (son nom, puis la place pour signer).
+     */
+    private void ajouterSignatures(
+            Document document,
+            String directeurGeneral,
+            Font texteGras,
+            Font texteNormal
+    ) throws DocumentException {
+        boolean avecDirecteur = directeurGeneral != null;
+        PdfPTable signature = new PdfPTable(avecDirecteur ? 2 : 1);
+        signature.setWidthPercentage(avecDirecteur ? 100 : 42);
         signature.setHorizontalAlignment(Element.ALIGN_RIGHT);
         signature.setSpacingBefore(16);
-        PdfPCell celluleSignature = creerCellule(
-                "Signature\n\n\n",
+        PdfPCell celluleAgent = creerCellule(
+                avecDirecteur ? "Signature de l'agent\n\n\n" : "Signature\n\n\n",
                 texteGras
         );
-        celluleSignature.setHorizontalAlignment(Element.ALIGN_CENTER);
-        signature.addCell(celluleSignature);
+        celluleAgent.setHorizontalAlignment(Element.ALIGN_CENTER);
+        signature.addCell(celluleAgent);
+        if (avecDirecteur) {
+            Phrase phrase = new Phrase("Le Directeur Général\n", texteGras);
+            if (!directeurGeneral.isBlank()) {
+                phrase.add(new Phrase(directeurGeneral + "\n", texteNormal));
+            }
+            phrase.add(new Phrase("\n\n", texteNormal));
+            PdfPCell celluleDirecteur = new PdfPCell(phrase);
+            celluleDirecteur.setPadding(6);
+            celluleDirecteur.setHorizontalAlignment(Element.ALIGN_CENTER);
+            signature.addCell(celluleDirecteur);
+        }
         document.add(signature);
     }
 

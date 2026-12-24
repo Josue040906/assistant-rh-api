@@ -108,6 +108,14 @@ public class DocumentRhService {
         this.reclassementService = reclassementService;
     }
 
+    private VoieHierarchique voieHierarchique;
+
+    /** Le supérieur et le Directeur Général notés dans chaque demande (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setVoieHierarchique(VoieHierarchique voieHierarchique) {
+        this.voieHierarchique = voieHierarchique;
+    }
+
     public List<TypeDocument> getTypesDocumentsActifs() {
         return documentRhRepository.findAllActiveTypes(LocalDate.now());
     }
@@ -197,8 +205,24 @@ public class DocumentRhService {
         return Optional.of(pdf);
     }
 
-    /** Le modèle PDF du type de document, rempli avec le document et l'agent. */
+    /**
+     * Le modèle PDF du type de document, rempli avec le document et l'agent, puis
+     * la voie hiérarchique notée dans la demande (sous couvert de, Directeur Général).
+     */
     private PdfDocumentContent contenuPdf(String codeType, Document document, AgentDocumentInfo agent) {
+        PdfDocumentContent contenu = modelePdf(codeType, document, agent);
+        Map<String, Object> donnees = document.donnees() == null ? Map.of() : document.donnees();
+        Object sousCouvert = donnees.get("sousCouvertDe");
+        Object directeurGeneral = donnees.get("directeurGeneral");
+        if (sousCouvert == null && directeurGeneral == null) {
+            return contenu;
+        }
+        return contenu.avecVoieHierarchique(
+                sousCouvert == null ? null : sousCouvert.toString(),
+                directeurGeneral == null ? null : directeurGeneral.toString());
+    }
+
+    private PdfDocumentContent modelePdf(String codeType, Document document, AgentDocumentInfo agent) {
         return switch (codeType) {
             case "CONGE" -> demandeCongePdfTemplate.creer(document, agent);
             case "AVANCEMENT" -> demandeAvancementPdfTemplate.creer(document, agent);
@@ -343,7 +367,14 @@ public class DocumentRhService {
                         + (agent.matricule() == null ? "" : " (" + agent.matricule() + ")"))
                 .orElse("Agent n° " + employeId));
         resume.put("Destinataire", preparation.destinataire());
+        Object sousCouvert = preparation.donnees().get("sousCouvertDe");
+        if (sousCouvert != null) {
+            resume.put("Sous couvert de", sousCouvert);
+        }
         preparation.donnees().forEach((cle, valeur) -> {
+            if ("sousCouvertDe".equals(cle)) {
+                return;
+            }
             String texte = "suiteDe".equals(cle) && valeur instanceof Map<?, ?> suite
                     ? "la demande " + suite.get("reference") + ", qui prend effet le " + enClair(suite.get("dateEffet"))
                     : enClair(valeur);
@@ -360,17 +391,18 @@ public class DocumentRhService {
         return resume;
     }
 
-    private static final Map<String, String> LIBELLES_APERCU = Map.of(
-            "dateDebut", "Du",
-            "dateFin", "Au",
-            "motif", "Motif",
-            "dateDepartSouhaitee", "Départ souhaité",
-            "observation", "Observation",
-            "dateEffetSouhaitee", "Effet souhaité",
-            "situationActuelle", "Situation actuelle",
-            "situationDemandee", "Situation demandée",
-            "constatsPiece", "Constats sur la pièce",
-            "suiteDe", "À la suite de"
+    private static final Map<String, String> LIBELLES_APERCU = Map.ofEntries(
+            Map.entry("dateDebut", "Du"),
+            Map.entry("dateFin", "Au"),
+            Map.entry("motif", "Motif"),
+            Map.entry("dateDepartSouhaitee", "Départ souhaité"),
+            Map.entry("observation", "Observation"),
+            Map.entry("dateEffetSouhaitee", "Effet souhaité"),
+            Map.entry("situationActuelle", "Situation actuelle"),
+            Map.entry("situationDemandee", "Situation demandée"),
+            Map.entry("constatsPiece", "Constats sur la pièce"),
+            Map.entry("suiteDe", "À la suite de"),
+            Map.entry("directeurGeneral", "Signée par le Directeur Général")
     );
 
     /** Une donnée validée, lisible : date au format JJ/MM/AAAA, situation en libellés (sans ses identifiants). */
@@ -481,6 +513,10 @@ public class DocumentRhService {
             }
             // Ajouté après la validation propre au type : ce n'est pas une donnée de la demande.
             donneesDocument.put("constatsPiece", constats);
+        }
+        if (voieHierarchique != null) {
+            // Sous couvert du supérieur, signée par le Directeur Général.
+            donneesDocument.putAll(voieHierarchique.pour(employeId, destinataireNormalise));
         }
         return new Preparation(typeDocument, destinataireNormalise, donneesDocument, dateEffet);
     }

@@ -134,10 +134,12 @@ public class OrganisationService {
                             .filter(p -> Objects.equals(cle(p.get("division_id")), cle(division.get("id")))).toList());
                     noeudsDivisions.add(noeudDivision);
                 }
-                // Le service compte tous ses postes, sauf celui d'un directeur qui y est rattaché.
+                // Le service compte tous ses postes, sauf celui d'un directeur ou du
+                // Directeur Général qui y est rattaché.
                 compter(noeudService, postes.values().stream()
                         .filter(p -> Objects.equals(cle(p.get("service_id")), cle(service.get("id"))))
-                        .filter(p -> !"DIRECTION".equals(p.get("dirige_niveau")))
+                        .filter(p -> !"DIRECTION".equals(p.get("dirige_niveau"))
+                                && !"GENERALE".equals(p.get("dirige_niveau")))
                         .toList());
                 noeudService.put("divisions", noeudsDivisions);
                 noeudsServices.add(noeudService);

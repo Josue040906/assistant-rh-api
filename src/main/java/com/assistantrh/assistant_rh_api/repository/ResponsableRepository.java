@@ -33,10 +33,11 @@ public class ResponsableRepository {
 
     /**
      * Les chefs d'un agent, du plus proche au plus haut : chef de sa division, chef
-     * de son service, directeur. Un chef ne se compte pas lui-même (le chef d'une
+     * de son service, directeur, Directeur Général. Un chef ne se compte pas lui-même (le chef d'une
      * division a pour chefs son chef de service et son directeur) ; un directeur n'a
-     * pas de chef de service. Un poste de chef sans titulaire est rendu avec
-     * employe_id vide (poste libre).
+     * pas de chef de service ; le Directeur Général n'a pas de chef. Un poste de
+     * chef sans titulaire est rendu avec employe_id vide (poste libre).
+     * « fonction » est écrite comme dans les lettres (« Chef de la Division … »).
      */
     public List<Map<String, Object>> chefsDe(Integer employeId) {
         return jdbcTemplate.queryForList("""
@@ -52,18 +53,35 @@ public class ResponsableRepository {
                     SELECT r.niveau FROM responsabilite r JOIN ag ON ag.poste_id = r.poste_id
                 )
                 SELECT r.niveau, r.structure_id, r.structure, r.poste_id, p.intitule AS poste,
+                       """ + DocumentRhRepository.FONCTION_POSTE + """
+                 AS fonction,
                        t.id AS employe_id, t.matricule, t.nom, t.prenom, t.photo
                 FROM responsabilite r
                 CROSS JOIN ag
                 JOIN poste p ON p.id = r.poste_id
+                LEFT JOIN service s ON s.id = p.service_id
+                LEFT JOIN direction di ON di.id = s.direction_id
                 """ + TITULAIRE + """
                 WHERE r.poste_id <> ag.poste_id
-                  AND ((r.niveau = 'DIVISION' AND r.division_id = ag.division_id)
+                  AND NOT EXISTS (SELECT 1 FROM moi WHERE moi.niveau = 'GENERALE')
+                  AND (r.niveau = 'GENERALE'
+                    OR (r.niveau = 'DIVISION' AND r.division_id = ag.division_id)
                     OR (r.niveau = 'SERVICE' AND r.service_id = ag.service_id
                         AND NOT EXISTS (SELECT 1 FROM moi WHERE moi.niveau = 'DIRECTION'))
                     OR (r.niveau = 'DIRECTION' AND r.direction_id = ag.direction_id))
                 ORDER BY r.rang DESC
                 """, employeId);
+    }
+
+    /** Le Directeur Général : son poste et son titulaire en activité (vide si le poste est libre). */
+    public java.util.Optional<Map<String, Object>> directeurGeneral() {
+        return jdbcTemplate.queryForList("""
+                SELECT r.poste_id, p.intitule AS poste, t.id AS employe_id, t.nom, t.prenom
+                FROM responsabilite r
+                JOIN poste p ON p.id = r.poste_id
+                """ + TITULAIRE + """
+                WHERE r.niveau = 'GENERALE'
+                """).stream().findFirst();
     }
 
     /** Ce que l'agent dirige lui-même (niveau et structure), s'il occupe un poste de responsable. */

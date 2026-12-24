@@ -859,16 +859,18 @@ public class DocumentRhRepository {
                     (SELECT CASE r.niveau
                                 WHEN 'SERVICE' THEN 'Chef du ' || r.structure
                                 WHEN 'DIVISION' THEN 'Chef de la ' || r.structure
+                                WHEN 'GENERALE' THEN p.intitule
                                 ELSE p.intitule || ', ' || r.structure END
                      FROM responsabilite r WHERE r.poste_id = p.id LIMIT 1),
                     p.intitule || COALESCE(', ' || COALESCE(s.nom, di.nom), ''))
             END""";
 
-    /** Un poste de décision : celui d'un directeur ou d'un chef de service (désigné). Alias p. */
+    /** Un poste de décision : Directeur Général, directeur ou chef de service (désigné). Alias p. */
     static final String POSTE_DE_DECISION = """
-            EXISTS (SELECT 1 FROM responsabilite r WHERE r.poste_id = p.id AND r.niveau IN ('DIRECTION', 'SERVICE'))""";
+            EXISTS (SELECT 1 FROM responsabilite r WHERE r.poste_id = p.id
+                    AND r.niveau IN ('GENERALE', 'DIRECTION', 'SERVICE'))""";
 
-    /** Les directeurs avant les chefs de service. Alias p. */
+    /** Le Directeur Général, puis les directeurs, puis les chefs de service. Alias p. */
     static final String RANG_DECISION = """
             (SELECT MIN(r.rang) FROM responsabilite r WHERE r.poste_id = p.id)""";
 

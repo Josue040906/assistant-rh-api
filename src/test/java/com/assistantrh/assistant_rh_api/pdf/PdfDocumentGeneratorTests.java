@@ -49,6 +49,29 @@ class PdfDocumentGeneratorTests {
             assertTrue(textePdf.contains("Date de debut"));
             assertTrue(textePdf.contains("10/10/2026"));
             assertTrue(textePdf.contains("Signature"));
+            assertTrue(!textePdf.contains("Directeur Général"));
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    void ajouteLeSuperieurEtLaSignatureDuDirecteurGeneral() throws Exception {
+        PdfDocumentContent contenu = new PdfDocumentContent(
+                "Administration", null, "Demande administrative", "DOC-2026-00002",
+                "Jean Rakoto", "AG-001", "Service RH", "Gestionnaire",
+                "Chef du personnel", "Demande de document", "Texte de la demande.",
+                List.of(), LocalDate.of(2026, 12, 24)
+        ).avecVoieHierarchique("Chef de la Division des Carrières", "Tojo RANDRIANARISOA");
+
+        PdfReader reader = new PdfReader(generator.generer(contenu));
+        try {
+            String textePdf = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertTrue(textePdf.contains("Sous couvert de"));
+            assertTrue(textePdf.contains("Chef de la Division des Carrières"));
+            assertTrue(textePdf.contains("Signature de l'agent"));
+            assertTrue(textePdf.contains("Le Directeur Général"));
+            assertTrue(textePdf.contains("Tojo RANDRIANARISOA"));
         } finally {
             reader.close();
         }

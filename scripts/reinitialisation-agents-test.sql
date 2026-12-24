@@ -198,7 +198,12 @@ SELECT 'TEST', e.id, p.poste_id, p.scenario FROM profil p JOIN employe e ON e.ma
 
 
 -- ---------------------------------------------------------------------
--- 5. Les adresses : un quartier d'Antananarivo ou des environs.
+-- 5. Le Directeur Général de la DGBF (agent sans compte) et son parcours.
+-- ---------------------------------------------------------------------
+\ir directeur-general.sql
+
+-- ---------------------------------------------------------------------
+-- 6. Les adresses : un quartier d'Antananarivo ou des environs.
 -- ---------------------------------------------------------------------
 \ir adresses-agents-antananarivo.sql
 
