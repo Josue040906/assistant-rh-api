@@ -80,7 +80,7 @@ class ReclassementServiceTests {
         );
         verify(activiteService).enregistrer(
                 eq(4), eq(9), eq("MODIFICATION"),
-                contains("selon le diplôme Niveau 7 : catégorie III vers II")
+                contains("selon le diplôme Niveau 7 : catégorie III vers IV")
         );
     }
 
@@ -142,6 +142,45 @@ class ReclassementServiceTests {
         verify(employeRepository, never()).updateCategorie(any(), any(), any());
         verify(situationRepository, never()).fermerSituation(any(), any());
         verify(activiteService, never()).enregistrer(any(), any(), any(), any());
+    }
+
+    @Test
+    void unDiplomeDUneCategorieInferieureLaisseLAgentDansLaSienne() {
+        // Agent en catégorie III ; son diplôme le plus élevé relève de la catégorie I.
+        preparer(true, 3, 4, List.of(diplome(18, 7, 5,
+                LocalDate.now().minusYears(1), 1, 12)), situation(31, 3, LocalDate.now().minusYears(2)));
+
+        Map<String, Object> proposition = service.proposer(9, 4);
+        assertEquals(Boolean.FALSE, proposition.get("eligible"));
+        assertEquals("ALREADY_CLASSIFIED", proposition.get("resultCode"));
+        String motif = String.valueOf(((List<?>) proposition.get("motifs")).get(0));
+        assertTrue(motif.contains("catégorie I, inférieure à sa catégorie actuelle III"), motif);
+        // La situation proposée est celle qu'il garde, pas la catégorie du diplôme.
+        Map<?, ?> proposee = (Map<?, ?>) proposition.get("situationProposee");
+        assertEquals(3, proposee.get("categorieId"));
+        assertEquals("III", proposee.get("categorieCode"));
+        assertEquals(44, proposee.get("echelonId"));
+
+        assertEquals(Optional.of(motif), service.empechement(9));
+        ReclassementException refus = assertThrows(ReclassementException.class,
+                () -> service.confirmer(9, 4, null, null));
+        assertEquals("ALREADY_CLASSIFIED", refus.getCode());
+        assertEquals(motif, refus.getMessage());
+        assertNoWrites();
+        verify(situationRepository, never()).creerSituation(any(), any(), any(), any());
+    }
+
+    @Test
+    void refuseDeComparerDesCategoriesSansRang() {
+        preparer(false, 3, 4, List.of(diplome(18, 7, 5,
+                LocalDate.now().minusYears(1), 2, 3)), null);
+        employeRepository.findById(9).orElseThrow().remove("categorie_rang");
+
+        ReclassementException refus = assertThrows(ReclassementException.class,
+                () -> service.proposer(9, 4));
+
+        assertEquals("CATEGORY_RANK_MISSING", refus.getCode());
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, refus.getStatus());
     }
 
     @Test
@@ -400,8 +439,8 @@ class ReclassementServiceTests {
         employee.put("id", 9);
         employee.put("matricule", "AG-9");
         employee.put("categorie_id", categorie);
-        employee.put("categorie", categorie == null ? null
-                : categorie == 3 ? "III" : "II");
+        employee.put("categorie", code(categorie));
+        employee.put("categorie_rang", rang(categorie));
         employee.put("corps_id", corps);
         employee.put("corps", corps == null ? null
                 : corps == 4 ? "AGENTS_ADMINISTRATIFS" : "TECHNICIENS");
@@ -426,8 +465,8 @@ class ReclassementServiceTests {
         diploma.put("ordre_academique", ordreAcademique);
         diploma.put("date_obtention", dateObtention);
         diploma.put("categorie_id", categorieId);
-        diploma.put("categorie_code", categorieId == null ? null
-                : categorieId == 2 ? "II" : "VI");
+        diploma.put("categorie_code", code(categorieId));
+        diploma.put("categorie_rang", rang(categorieId));
         diploma.put("corps_id", corpsId);
         diploma.put("corps_code", corpsId == null ? null
                 : corpsId == 3 ? "TECHNICIENS" : "CADRES_SUPERIEURS");
@@ -446,6 +485,18 @@ class ReclassementServiceTests {
         career.put("echelon_id", 44);
         career.put("date_debut", debut);
         return career;
+    }
+
+    /** Les catégories des essais : le numéro interne ne dit pas le rang (2 est au-dessus de 3). */
+    private static final Map<Integer, Integer> RANGS = Map.of(1, 1, 2, 4, 3, 3, 5, 5, 6, 6);
+    private static final String[] CODES = {"", "I", "II", "III", "IV", "V", "VI"};
+
+    private static Integer rang(Integer categorieId) {
+        return categorieId == null ? null : RANGS.get(categorieId);
+    }
+
+    private static String code(Integer categorieId) {
+        return categorieId == null ? null : CODES[RANGS.get(categorieId)];
     }
 
     private void assertNoWrites() {

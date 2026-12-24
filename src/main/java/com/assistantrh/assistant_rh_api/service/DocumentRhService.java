@@ -641,8 +641,8 @@ public class DocumentRhService {
             throw new IllegalArgumentException(exception.getMessage(), exception);
         }
         if (!Boolean.TRUE.equals(analyse.get("eligible"))) {
-            throw new IllegalArgumentException(
-                    "Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes.");
+            throw new IllegalArgumentException(ReclassementService.motif(analyse,
+                    "Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes."));
         }
 
         Object motif = donnees.get("motif");

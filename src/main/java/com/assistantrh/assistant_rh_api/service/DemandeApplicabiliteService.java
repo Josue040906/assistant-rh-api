@@ -232,7 +232,8 @@ public class DemandeApplicabiliteService {
             return Optional.of(impossible.getMessage());
         }
         if (!Boolean.TRUE.equals(analyse.get("eligible"))) {
-            return Optional.of("Aucun reclassement n'est plus nécessaire : la situation de l'agent correspond déjà à ses diplômes.");
+            return Optional.of(ReclassementService.motif(analyse,
+                    "Aucun reclassement n'est plus nécessaire : la situation de l'agent correspond déjà à ses diplômes."));
         }
         Integer categorieDepart = entier(carte(donnees.get("situationActuelle")).get("categorieId"));
         Integer categorieActuelle = entier(carte(analyse.get("situationActuelle")).get("categorieId"));

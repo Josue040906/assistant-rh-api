@@ -210,6 +210,7 @@ public class DiplomeRepository {
                        n.ordre_academique,
                        c.id AS categorie_id,
                        c.code AS categorie_code,
+                       c.rang AS categorie_rang,
                        co.id AS corps_id,
                        co.code AS corps_code,
                        co.libelle AS corps_libelle

@@ -91,9 +91,10 @@ public class ReclassementService {
     /** Ce qui empêche de décider un reclassement pour l'agent : vide s'il en faut un. */
     public java.util.Optional<String> empechement(Integer employeId) {
         verifierEmployeId(employeId);
-        return construireEtat(employeId).changementNecessaire()
+        EtatReclassement etat = construireEtat(employeId);
+        return etat.changementNecessaire()
                 ? java.util.Optional.empty()
-                : java.util.Optional.of("Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes.");
+                : java.util.Optional.of(raisonSansReclassement(etat));
     }
 
     /** referenceActe : la décision signée qui décide le reclassement. */
@@ -115,7 +116,7 @@ public class ReclassementService {
         // Rien à décider : un refus clair plutôt qu'un succès sans effet.
         if (!etat.changementNecessaire()) {
             throw erreur("ALREADY_CLASSIFIED", HttpStatus.CONFLICT,
-                    "Aucun reclassement n'est nécessaire : l'agent est déjà classé selon son diplôme de référence.");
+                    raisonSansReclassement(etat));
         }
 
         LocalDate effet = dateEffet == null ? LocalDate.now() : dateEffet;
@@ -299,9 +300,23 @@ public class ReclassementService {
                     "Le corps dérivé de la catégorie actuelle ne correspond pas au corps de la catégorie cible.");
         }
 
+        // Un reclassement ne fait que monter : l'agent garde sa catégorie quand
+        // celle de son diplôme le plus élevé est au-dessous (rang des catégories).
+        boolean diplomeInferieur = false;
+        if (categorieActuelleId != null && !categorieActuelleId.equals(categorieCibleId)) {
+            Integer rangActuel = convertirEnInteger(employe.get("categorie_rang"));
+            Integer rangCible = convertirEnInteger(reference.get("categorie_rang"));
+            if (rangActuel == null || rangCible == null) {
+                throw erreur("CATEGORY_RANK_MISSING", HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Le rang d'une catégorie n'est pas défini : SYGPERS ne peut pas savoir si le diplôme fait monter l'agent.");
+            }
+            diplomeInferieur = rangCible < rangActuel;
+        }
+
         // Le grade dans la colonne de la nouvelle catégorie, sans changer de parcours.
         Map<String, Object> gradeCible = null;
-        if (situation != null && categorieCibleId != null && !categorieCibleId.equals(categorieActuelleId)) {
+        if (!diplomeInferieur && situation != null && categorieCibleId != null
+                && !categorieCibleId.equals(categorieActuelleId)) {
             gradeCible = GradeParIndice.retenu(
                     situationRepository.findGradesDuParcours(
                             (String) situation.get("parcours_code"), categorieCibleId),
@@ -312,8 +327,29 @@ public class ReclassementService {
         return new EtatReclassement(
                 employe, reference, situation,
                 categorieActuelleId, corpsActuelId,
-                categorieCibleId, corpsCibleId, gradeCible
+                categorieCibleId, corpsCibleId, gradeCible, diplomeInferieur
         );
+    }
+
+    /**
+     * Le motif d'une analyse sans reclassement (le premier de ses motifs), sinon
+     * celui donné : les vérifications de demande disent la même chose que l'analyse.
+     */
+    static String motif(Map<String, Object> analyse, String sinon) {
+        return analyse.get("motifs") instanceof List<?> motifs && !motifs.isEmpty()
+                && motifs.get(0) != null ? motifs.get(0).toString() : sinon;
+    }
+
+    /** Pourquoi aucun reclassement n'est à faire : déjà classé, ou diplôme d'une catégorie inférieure. */
+    private String raisonSansReclassement(EtatReclassement etat) {
+        if (etat.diplomeInferieur()) {
+            return "Aucun reclassement n'est possible : le diplôme le plus élevé de l'agent ("
+                    + valeurAudit(etat.diplome().get("intitule")) + ") correspond à la catégorie "
+                    + valeurAudit(etat.diplome().get("categorie_code"))
+                    + ", inférieure à sa catégorie actuelle " + valeurAudit(etat.employe().get("categorie"))
+                    + ". L'agent la garde : un reclassement ne fait jamais descendre.";
+        }
+        return "Aucun reclassement n'est nécessaire : la situation de l'agent correspond déjà à ses diplômes.";
     }
 
     private Comparator<Map<String, Object>> comparateurDiplome() {
@@ -341,8 +377,7 @@ public class ReclassementService {
         result.put("eligible", changement);
         result.put("resultCode", changement ? "RECLASSIFICATION_REQUIRED"
                 : "ALREADY_CLASSIFIED");
-        result.put("motifs", changement ? List.of()
-                : List.of("L'agent est déjà classé conformément à son diplôme de référence."));
+        result.put("motifs", changement ? List.of() : List.of(raisonSansReclassement(etat)));
         return result;
     }
 
@@ -412,6 +447,9 @@ public class ReclassementService {
     }
 
     private Map<String, Object> formaterSituationCible(EtatReclassement etat) {
+        if (etat.diplomeInferieur()) {
+            return formaterSituation(etat);
+        }
         Map<String, Object> result = classification(
                 etat.categorieCibleId(),
                 etat.diplome().get("categorie_code"),
@@ -525,7 +563,8 @@ public class ReclassementService {
             Integer corpsActuelId,
             Integer categorieCibleId,
             Integer corpsCibleId,
-            Map<String, Object> gradeCible
+            Map<String, Object> gradeCible,
+            boolean diplomeInferieur
     ) {
         /** Le grade après reclassement : celui de la grille, sinon le grade actuel. */
         private Integer echelonCibleId() {
@@ -542,8 +581,9 @@ public class ReclassementService {
         }
 
         private boolean changementNecessaire() {
-            return !Objects.equals(categorieActuelleId, categorieCibleId)
-                    || !Objects.equals(corpsActuelId, corpsCibleId);
+            return !diplomeInferieur
+                    && (!Objects.equals(categorieActuelleId, categorieCibleId)
+                    || !Objects.equals(corpsActuelId, corpsCibleId));
         }
     }
 }

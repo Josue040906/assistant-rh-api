@@ -182,6 +182,7 @@ public class EmployeRepository {
 
                 e.categorie_id,
                 c.code AS categorie,
+                c.rang AS categorie_rang,
 
                 co.id AS corps_id,
                 co.code AS corps,
