@@ -23,6 +23,50 @@ import static org.mockito.Mockito.when;
 class PosteServiceTests {
     private final PosteRepository repository = mock(PosteRepository.class);
     private final PosteService service = new PosteService(repository);
+    private final com.assistantrh.assistant_rh_api.repository.AffectationRepository affectations =
+            mock(com.assistantrh.assistant_rh_api.repository.AffectationRepository.class);
+
+    private static com.assistantrh.assistant_rh_api.repository.AffectationRepository.ArriveePrevue andry() {
+        return new com.assistantrh.assistant_rh_api.repository.AffectationRepository.ArriveePrevue(
+                7, "Andry RAKOTONDRABE", LocalDate.of(2027, 1, 15));
+    }
+
+    @Test
+    void lesPlacesDUnPosteNeDescendentPasSousLesArriveesPrevues() {
+        service.setAffectations(affectations);
+        when(repository.findById(85L)).thenReturn(new HashMap<>(Map.of("id", 85, "service_id", 6, "nombre_places", 2)));
+        when(affectations.placeManquante(85, 1, null)).thenReturn(Optional.of(
+                new com.assistantrh.assistant_rh_api.repository.AffectationRepository.PlaceManquante(andry(), 2)));
+
+        assertEquals("Andry RAKOTONDRABE est attendu sur ce poste le 15/01/2027 : il lui faut au moins 2 places."
+                        + " Gardez ces places, ou annulez d'abord son arrivée.",
+                assertThrows(IllegalArgumentException.class,
+                        () -> service.updatePoste(85L, "Poste P", null, 6L, null, 1)).getMessage());
+        verify(repository, org.mockito.Mockito.never()).update(any(), any(), any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void lePosteDUnResponsableNeSeSupprimePas() {
+        when(repository.findById(1L)).thenReturn(Map.of("id", 1, "service_id", 1, "dirige_niveau", "SERVICE",
+                "dirige_structure", "Service des Affaires Générales"));
+
+        assertEquals("Ce poste est celui du responsable de « Service des Affaires Générales » : il ne peut pas être"
+                        + " supprimé. Retirez d'abord cette désignation.",
+                assertThrows(IllegalArgumentException.class, () -> service.deletePoste(1L)).getMessage());
+        verify(repository, org.mockito.Mockito.never()).delete(1L);
+    }
+
+    @Test
+    void unPosteOuUnAgentEstAttenduNeSeSupprimePas() {
+        service.setAffectations(affectations);
+        when(repository.findById(85L)).thenReturn(Map.of("id", 85, "service_id", 6));
+        when(affectations.arriveesPrevues(85, true)).thenReturn(List.of(andry()));
+
+        assertEquals("Andry RAKOTONDRABE est attendu sur ce poste le 15/01/2027 (mutation demandée ou décidée) :"
+                        + " annulez d'abord cette mutation.",
+                assertThrows(IllegalArgumentException.class, () -> service.deletePoste(85L)).getMessage());
+        verify(repository, org.mockito.Mockito.never()).delete(85L);
+    }
 
     private static Map<String, Object> poste(int id, int places) {
         return Map.of("id", id, "intitule", "Poste " + id, "nombre_places", places);

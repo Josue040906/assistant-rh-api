@@ -333,4 +333,29 @@ class DecisionProgrammeeServiceTests {
     private DecisionProgrammeeService.Echeance enEcheance(Map<String, Object> ligne) {
         return new DecisionProgrammeeService.Echeance(true, ligne);
     }
+
+    @Test
+    void leDepartProgrammeDontUnAutreAgentAttendLaPlaceNeSAnnulePas() {
+        when(repository.trouver(12L)).thenReturn(Optional.of(Map.of("id", 12L, "employe_id", 9, "type_code", "MUTATION",
+                "statut", "PROGRAMMEE", "date_effet", Date.valueOf(aujourdhui.plusDays(20)),
+                "donnees", Map.of("posteId", 24, "serviceId", 6))));
+        when(affectations.empechementAnnulationDepart(9, 24)).thenReturn(Optional.of(
+                "Andry RAKOTONDRABE est attendu sur le poste « Gestionnaire de dossiers » le 15/01/2027"
+                        + " et compte sur la place que libère ce départ : annulez d'abord son arrivée."));
+
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> service.annuler(12L, 5, "Audit"))
+                .getMessage().startsWith("Andry RAKOTONDRABE est attendu"));
+        verify(repository, never()).cloturer(anyLong(), anyString(), any(), any());
+    }
+
+    @Test
+    void unAvancementProgrammeSAnnuleSansRegarderLesPlaces() {
+        when(repository.trouver(13L)).thenReturn(Optional.of(Map.of("id", 13L, "employe_id", 9, "type_code", "AVANCEMENT",
+                "statut", "PROGRAMMEE", "date_effet", Date.valueOf(aujourdhui.plusDays(20)), "donnees", Map.of())));
+        when(repository.cloturer(13L, "ANNULEE", null, 5)).thenReturn(true);
+
+        service.annuler(13L, 5, null);
+
+        verify(affectations, never()).empechementAnnulationDepart(any(), any());
+    }
 }

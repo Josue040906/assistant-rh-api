@@ -259,6 +259,17 @@ public class DocumentCycleService {
             throw new IllegalArgumentException(
                     "Indiquez pourquoi vous annulez cette demande : elle a déjà été acceptée.");
         }
+        // Une retraite ou une mutation acceptée libère une place : un autre agent peut y compter.
+        String nature = String.valueOf(document.get("type_code"));
+        if ("ACCEPTE".equals(statut) && ("RETRAITE".equals(nature) || "MUTATION".equals(nature))) {
+            Integer posteVise = "MUTATION".equals(nature)
+                    ? entier(carte(carte(document.get("donnees")).get("situationDemandee")).get("posteId"))
+                    : null;
+            affectationService.empechementAnnulationDepart(((Number) document.get("employe_id")).intValue(), posteVise)
+                    .ifPresent(raisonRefus -> {
+                        throw new IllegalArgumentException(raisonRefus);
+                    });
+        }
         if (!documentRhRepository.annuler(((Number) document.get("id")).longValue(), raison, acteurId,
                 List.of("CREE", "ACCEPTE"))) {
             throw new IllegalArgumentException("Seule une demande créée ou acceptée peut être annulée.");

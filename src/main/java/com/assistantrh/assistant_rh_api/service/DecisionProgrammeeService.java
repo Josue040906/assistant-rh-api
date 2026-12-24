@@ -248,6 +248,14 @@ public class DecisionProgrammeeService {
         if (raison != null && raison.length() > 1000) {
             throw new IllegalArgumentException("Le motif ne doit pas dépasser 1000 caractères.");
         }
+        Integer agent = entier(decision.get("employe_id"));
+        String nature = String.valueOf(decision.get("type_code"));
+        if ("PROGRAMMEE".equals(decision.get("statut")) && List.of("RETRAITE", "DEPART", "MUTATION").contains(nature)) {
+            Integer posteVise = "MUTATION".equals(nature) ? entier(donnees(decision).get("posteId")) : null;
+            affectationService.empechementAnnulationDepart(agent, posteVise).ifPresent(raisonRefus -> {
+                throw new IllegalArgumentException(raisonRefus);
+            });
+        }
         if (!repository.cloturer(id, "ANNULEE", raison, acteurId)) {
             throw new IllegalArgumentException("Cette décision n'est plus programmée : elle ne peut plus être annulée.");
         }

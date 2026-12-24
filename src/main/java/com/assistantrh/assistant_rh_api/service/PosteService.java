@@ -23,6 +23,14 @@ public class PosteService {
         this.exigences = exigences;
     }
 
+    /** Les arrivées prévues sur les postes (facultatif : absent dans les tests unitaires qui n'en ont pas besoin). */
+    private com.assistantrh.assistant_rh_api.repository.AffectationRepository affectations;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAffectations(com.assistantrh.assistant_rh_api.repository.AffectationRepository affectations) {
+        this.affectations = affectations;
+    }
+
     public PosteService(PosteRepository posteRepository) {
         this.posteRepository = posteRepository;
     }
@@ -402,14 +410,24 @@ public class PosteService {
                 .mapToInt(poste -> ((Number) poste.get("occupes")).intValue())
                 .findFirst().orElse(0);
 
+        int places = places(nombrePlaces == null ? ((Number) existing.getOrDefault("nombre_places", 1)).intValue()
+                : nombrePlaces, occupes);
+        // Les agents attendus sur ce poste (mutation acceptée ou programmée) gardent leur place.
+        if (affectations != null) {
+            affectations.placeManquante(id.intValue(), places, null).ifPresent(manque -> {
+                throw new IllegalArgumentException(manque.arrivee().agent() + " est attendu sur ce poste"
+                        + AffectationService.leJour(manque.arrivee().jour()) + " : il lui faut au moins "
+                        + manque.placesNecessaires() + " places. Gardez ces places, ou annulez d'abord son arrivée.");
+            });
+        }
+
         return posteRepository.update(
                 id,
                 intitule.trim(),
                 normalizeDescription(description),
                 serviceId,
                 divisionId,
-                places(nombrePlaces == null ? ((Number) existing.getOrDefault("nombre_places", 1)).intValue()
-                        : nombrePlaces, occupes)
+                places
         );
     }
 
@@ -444,6 +462,19 @@ public class PosteService {
 
         if (existing == null) {
             return false;
+        }
+        // Comme pour le déplacer : le poste d'un responsable reste tant qu'il est désigné.
+        if (existing.get("dirige_niveau") != null) {
+            throw new IllegalArgumentException("Ce poste est celui du responsable de « " + existing.get("dirige_structure")
+                    + " » : il ne peut pas être supprimé. Retirez d'abord cette désignation.");
+        }
+        // Un poste où un agent est attendu (mutation demandée, acceptée ou programmée) reste.
+        if (affectations != null) {
+            affectations.arriveesPrevues(id.intValue(), true).stream().findFirst().ifPresent(attendu -> {
+                throw new IllegalArgumentException(attendu.agent() + " est attendu sur ce poste"
+                        + AffectationService.leJour(attendu.jour())
+                        + " (mutation demandée ou décidée) : annulez d'abord cette mutation.");
+            });
         }
 
         return posteRepository.delete(id);

@@ -23,6 +23,8 @@ public class PlanReleveRepository {
                        (SELECT BTRIM(CONCAT_WS(' ', ep.prenom, ep.nom)) FROM employe ep WHERE ep.user_id = pr.designe_par)
                            AS designe_par_nom
                 FROM plan_releve pr JOIN employe e ON e.id = pr.successeur_id
+                -- Un successeur parti (retraite, départ) ne prépare plus rien : le poste redevient sans relève.
+                WHERE agent_en_activite(pr.successeur_id)
                 """);
     }
 

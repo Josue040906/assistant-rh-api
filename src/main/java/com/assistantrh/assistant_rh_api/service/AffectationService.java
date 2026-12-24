@@ -279,6 +279,32 @@ public class AffectationService {
     }
 
     /**
+     * Ce qui empêche d'annuler le départ décidé de cet agent (retraite, départ, ou mutation
+     * vers « posteVise ») : un agent attendu sur son poste compte sur la place qu'il libère.
+     * Vide si rien ne l'empêche, ou si le manque de place existait déjà sans cette annulation.
+     */
+    public Optional<String> empechementAnnulationDepart(Integer employeId, Integer posteVise) {
+        Integer poste = posteActuel(employeId);
+        if (poste == null || poste.equals(posteVise)) {
+            return Optional.empty();
+        }
+        Map<String, Object> occupation = affectationRepository.occupationPoste(poste, null);
+        int places = ((Number) occupation.get("places")).intValue();
+        if (affectationRepository.placeManquante(poste, places, null).isPresent()) {
+            return Optional.empty();
+        }
+        return affectationRepository.placeManquante(poste, places, employeId)
+                .map(manque -> manque.arrivee().agent() + " est attendu sur le poste « " + occupation.get("intitule")
+                        + " »" + leJour(manque.arrivee().jour()) + " et compte sur la place que libère ce départ : "
+                        + "annulez d'abord son arrivée.");
+    }
+
+    /** « le 15/01/2027 », précédé d'une espace ; rien sans date. */
+    public static String leJour(LocalDate jour) {
+        return jour == null ? "" : " le " + jour.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
+    /**
      * Un échange de postes : les mutations croisées s'appliquent ensemble, dans la
      * transaction de l'appelant. Pendant l'action, la place d'un agent qui part dans
      * l'échange compte comme libre ; après, aucun poste visé ne doit être en surnombre.

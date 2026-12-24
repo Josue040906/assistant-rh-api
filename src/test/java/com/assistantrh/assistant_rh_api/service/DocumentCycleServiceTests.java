@@ -303,6 +303,26 @@ class DocumentCycleServiceTests {
     }
 
     @Test
+    void uneMutationAccepteeDontUnAutreAgentAttendLaPlaceNeSAnnulePas() {
+        demande("MUTATION", "ACCEPTE", 5, hier, Map.of("situationDemandee", Map.of("posteId", 26, "serviceId", 6)));
+        when(affectation.empechementAnnulationDepart(42, 26)).thenReturn(Optional.of("Tiana est attendue ailleurs."));
+
+        assertEquals("Tiana est attendue ailleurs.", assertThrows(IllegalArgumentException.class,
+                () -> service.annulerDocument(9L, 5, "Erreur")).getMessage());
+        verify(documents, never()).annuler(anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void uneDemandeDeMutationSeulementCreeeSAnnuleToujours() {
+        demande("MUTATION", "CREE", 5, hier, Map.of("situationDemandee", Map.of("posteId", 26, "serviceId", 6)));
+        when(documents.annuler(9L, null, 5, List.of("CREE", "ACCEPTE"))).thenReturn(true);
+
+        service.annulerDocument(9L, 5, null);
+
+        verify(affectation, never()).empechementAnnulationDepart(any(), any());
+    }
+
+    @Test
     void annulerUneDemandeAccepteeExigeUnMotif() {
         demande("AVANCEMENT", "ACCEPTE", 5, hier, Map.of());
 

@@ -326,6 +326,14 @@ public class PosteRepository {
             """;
 
     /**
+     * Le même départ, mais seulement s'il est décidé (demande acceptée, ou décision
+     * programmée) : une demande seulement créée peut encore être refusée, elle ne
+     * libère donc pas de place pour un autre agent.
+     */
+    static final String DEPART_DECIDE = DEPART_ANNONCE.replace(
+            "d.statut IN ('CREE', 'ACCEPTE')", "d.statut = 'ACCEPTE'");
+
+    /**
      * Les agents en poste (affectation en cours, pas à la retraite) avec ce qui
      * annonce leur départ du poste : le plus proche entre une demande de retraite
      * ou de mutation vers un autre poste (créée ou acceptée), une retraite, un

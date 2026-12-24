@@ -201,7 +201,7 @@ public class AffectationRepository {
             SELECT annonce.date_effet
             FROM affectation a
             JOIN employe e ON e.id = a.employe_id
-            """ + PosteRepository.DEPART_ANNONCE + """
+            """ + PosteRepository.DEPART_DECIDE + """
             WHERE a.poste_id = ? AND a.date_fin IS NULL
               AND agent_en_activite(e.id) AND a.employe_id <> ?
               AND NOT (a.employe_id = ANY (?))
@@ -234,6 +234,86 @@ public class AffectationRepository {
                               WHERE a.employe_id = arrivee.employe_id AND a.poste_id = ? AND a.date_fin IS NULL)
             """, Integer.class, posteId, posteId, employeId == null ? 0 : employeId, posteId);
         return total == null ? 0 : total;
+    }
+
+    /** Un agent attendu sur un poste : son nom et le jour de son arrivée. */
+    public record ArriveePrevue(Integer employeId, String agent, java.time.LocalDate jour) {
+    }
+
+    /**
+     * Les agents attendus sur ce poste : mutation acceptée ou programmée (et, si
+     * demandé, demande de mutation seulement créée), du plus tôt au plus tard.
+     */
+    public List<ArriveePrevue> arriveesPrevues(Integer posteId, boolean avecDemandesCreees) {
+        return jdbcTemplate.query("""
+            SELECT arrivee.employe_id, BTRIM(CONCAT_WS(' ', e.prenom, e.nom)) AS agent, MIN(arrivee.jour) AS jour
+            FROM (
+                SELECT d.employe_id, d.date_effet AS jour
+                FROM document d
+                JOIN type_document t ON t.id = d.type_document_id
+                WHERE t.code = 'MUTATION'
+                  AND (d.statut = 'ACCEPTE' OR (? AND d.statut = 'CREE'))
+                  AND COALESCE(d.donnees -> 'situationDemandee' ->> 'posteId',
+                               d.donnees ->> 'posteSouhaiteId') = CAST(? AS text)
+                UNION ALL
+                SELECT dp.employe_id, dp.date_effet
+                FROM decision_programmee dp
+                WHERE dp.type_code = 'MUTATION' AND dp.statut = 'PROGRAMMEE'
+                  AND (dp.donnees ->> 'posteId') = CAST(? AS text)
+            ) arrivee
+            JOIN employe e ON e.id = arrivee.employe_id
+            WHERE agent_en_activite(arrivee.employe_id)
+              AND NOT EXISTS (SELECT 1 FROM affectation a
+                              WHERE a.employe_id = arrivee.employe_id AND a.poste_id = ? AND a.date_fin IS NULL)
+            GROUP BY arrivee.employe_id, e.prenom, e.nom
+            ORDER BY MIN(arrivee.jour) NULLS LAST, arrivee.employe_id
+            """, (rs, i) -> {
+                Date jour = rs.getDate("jour");
+                return new ArriveePrevue(rs.getInt("employe_id"), rs.getString("agent"),
+                        jour == null ? null : jour.toLocalDate());
+            }, avecDemandesCreees, posteId, posteId, posteId);
+    }
+
+    /** Une arrivée prévue qui n'aurait plus sa place, et le nombre de places qu'il faudrait. */
+    public record PlaceManquante(ArriveePrevue arrivee, int placesNecessaires) {
+    }
+
+    /**
+     * Les places promises tiennent-elles ? Le poste aurait « places » places, et le départ
+     * décidé de « departAnnule » (s'il est indiqué) n'aurait pas lieu. Au jour de chaque
+     * arrivée, on compte les titulaires encore là et les arrivées faites ce jour-là au plus
+     * tard. Vide si chaque arrivée garde sa place.
+     */
+    public java.util.Optional<PlaceManquante> placeManquante(Integer posteId, int places, Integer departAnnule) {
+        List<ArriveePrevue> arrivees = arriveesPrevues(posteId, false);
+        if (arrivees.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        List<Map<String, Object>> titulaires = jdbcTemplate.queryForList("""
+            SELECT e.id, annonce.date_effet
+            FROM affectation a
+            JOIN employe e ON e.id = a.employe_id
+            """ + PosteRepository.DEPART_DECIDE + """
+            WHERE a.poste_id = ? AND a.date_fin IS NULL AND agent_en_activite(e.id)
+            """, posteId);
+        PlaceManquante pire = null;
+        for (ArriveePrevue arrivee : arrivees) {
+            long restants = titulaires.stream().filter(titulaire -> {
+                Object depart = titulaire.get("date_effet");
+                if (depart == null || String.valueOf(titulaire.get("id")).equals(String.valueOf(departAnnule))) {
+                    return true;
+                }
+                java.time.LocalDate jour = depart instanceof Date sql ? sql.toLocalDate() : (java.time.LocalDate) depart;
+                return arrivee.jour() == null || jour.isAfter(arrivee.jour());
+            }).count();
+            long arrives = arrivees.stream().filter(autre -> autre.jour() == null || arrivee.jour() == null
+                    || !autre.jour().isAfter(arrivee.jour())).count();
+            int necessaires = (int) (restants + arrives);
+            if (necessaires > places && (pire == null || necessaires > pire.placesNecessaires())) {
+                pire = new PlaceManquante(arrivee, necessaires);
+            }
+        }
+        return java.util.Optional.ofNullable(pire);
     }
 
     /**

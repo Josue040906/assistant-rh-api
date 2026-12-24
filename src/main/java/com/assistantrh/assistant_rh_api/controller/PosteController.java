@@ -224,6 +224,15 @@ public class PosteController {
 
             return ResponseEntity.noContent().build();
 
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "message",
+                            e.getMessage()
+                    ));
+
         } catch (DataIntegrityViolationException e) {
 
             return ResponseEntity

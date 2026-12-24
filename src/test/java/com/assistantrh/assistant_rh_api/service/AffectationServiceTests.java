@@ -37,6 +37,43 @@ class AffectationServiceTests {
             utilisateurService
     );
 
+    private static final AffectationRepository.PlaceManquante MANQUE = new AffectationRepository.PlaceManquante(
+            new AffectationRepository.ArriveePrevue(7, "Andry RAKOTONDRABE", LocalDate.of(2027, 1, 15)), 5);
+
+    private void titulaireDuPoste8() {
+        when(affectationRepository.findActiveByEmployeId(9)).thenReturn(Map.of("poste_id", 8, "service_id", 2));
+        when(affectationRepository.occupationPoste(8, null))
+                .thenReturn(Map.of("intitule", "Gestionnaire de dossiers", "places", 4, "occupes", 4));
+    }
+
+    @Test
+    void annulerUnDepartDontUnAutreAgentAttendLaPlaceEstEmpeche() {
+        titulaireDuPoste8();
+        when(affectationRepository.placeManquante(8, 4, null)).thenReturn(Optional.empty());
+        when(affectationRepository.placeManquante(8, 4, 9)).thenReturn(Optional.of(MANQUE));
+
+        org.junit.jupiter.api.Assertions.assertEquals(Optional.of("Andry RAKOTONDRABE est attendu sur le poste"
+                        + " « Gestionnaire de dossiers » le 15/01/2027 et compte sur la place que libère ce départ :"
+                        + " annulez d'abord son arrivée."),
+                service.empechementAnnulationDepart(9, 24));
+    }
+
+    @Test
+    void annulerUnDepartNEstPasEmpecheSiLePosteManquaitDejaDePlace() {
+        titulaireDuPoste8();
+        when(affectationRepository.placeManquante(8, 4, null)).thenReturn(Optional.of(MANQUE));
+
+        org.junit.jupiter.api.Assertions.assertEquals(Optional.empty(), service.empechementAnnulationDepart(9, 24));
+    }
+
+    @Test
+    void annulerUneMutationVersLeMemePosteNeLibereRien() {
+        titulaireDuPoste8();
+
+        org.junit.jupiter.api.Assertions.assertEquals(Optional.empty(), service.empechementAnnulationDepart(9, 8));
+        verify(affectationRepository, never()).placeManquante(any(), org.mockito.ArgumentMatchers.anyInt(), any());
+    }
+
     @Test
     void muteUnAgentDansUnAutreService() {
         LocalDate dateEffet = LocalDate.now();
