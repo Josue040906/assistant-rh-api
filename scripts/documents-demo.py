@@ -86,6 +86,9 @@ def lettre_conge():
     d = ImageDraw.Draw(image)
     main = police('Inkfree.ttf', 40)
     debut = AUJOURDHUI + datetime.timedelta(days=18)
+    # Les droits s'acquièrent à 2,5 jours par mois depuis janvier : 10 jours demandent avril au plus tôt.
+    if debut.month < 4:
+        debut = debut.replace(month=4, day=6)
     fin = debut + datetime.timedelta(days=9)
     lignes = [
         (560, 110, f'Antananarivo, le {fr(AUJOURDHUI)}'),
