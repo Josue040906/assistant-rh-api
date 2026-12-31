@@ -213,7 +213,8 @@ public class MessageAgentService {
     }
 
     public Map<String, Object> mode() {
-        return Map.of("mode", envoiEmail.reel() ? "ENVOI" : "JOURNAL", "expediteur", envoiEmail.expediteur());
+        return Map.of("mode", envoiEmail.reel() ? "ENVOI" : "JOURNAL", "canal", envoiEmail.canal(),
+                "expediteur", envoiEmail.expediteur());
     }
 
     /**
