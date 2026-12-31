@@ -26,11 +26,6 @@ public class AFaireRepository {
         return compter("SELECT COUNT(*) FROM document WHERE statut = 'CREE'");
     }
 
-    public int dossiersIncomplets() {
-        return compter("SELECT COUNT(*) FROM employe e WHERE "
-                + EmployeRepository.DOSSIER_INCOMPLET);
-    }
-
     /** Agents en activité qui atteignent la durée minimale de leur échelon entre ces deux jours. */
     public int ancienneteAtteinteEntre(java.time.LocalDate du, java.time.LocalDate au) {
         return compter("SELECT COUNT(*) FROM historique_carriere hc"

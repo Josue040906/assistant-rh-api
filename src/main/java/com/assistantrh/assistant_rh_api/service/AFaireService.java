@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * Le point du jour : ce qui demande une action de l'utilisateur connecté, du
- * plus urgent au moins urgent, puis ce qui arrive (anciennetés du mois, départs
+ * plus urgent au moins urgent, puis ce qui arrive (anciennetés des 30 prochains jours, départs
  * à la retraite de l'année, congés à poser, postes qui se libèrent). Chaque élément dit quoi, combien et où agir : le front
  * l'affiche tel quel et Bandy le présente, sans connaître les règles.
  * Un élément à zéro n'est pas renvoyé.
@@ -43,6 +43,17 @@ public class AFaireService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setPieces(PieceJustificativeService pieces) {
         this.pieces = pieces;
+    }
+
+    /**
+     * La recherche d'agents (facultative : absente dans les tests unitaires) : les avancements
+     * et les reclassements à faire se comptent avec le filtre même de la liste qu'ils ouvrent.
+     */
+    private RechercheAgentAvanceeService recherche;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRecherche(RechercheAgentAvanceeService recherche) {
+        this.recherche = recherche;
     }
 
     /** Les listes ouvertes depuis le point du jour ne montrent que les agents en activité, comme ses comptes. */
@@ -92,20 +103,27 @@ public class AFaireService {
             ajouter(elements, "releve_a_organiser", "Postes à risque sans successeur désigné",
                     releve.postesARisqueSansReleve(), "/postes?horizon=" + ReleveService.HORIZON_RISQUE_ANNEES);
         }
-        ajouter(elements, "dossiers_incomplets", "Dossiers d'agents incomplets",
-                aFaireRepository.dossiersIncomplets(), "/agents?dossier=incomplet");
+        // Les dossiers incomplets ne sont plus ici : le filtre de la page Agents les montre.
         if (pieces != null) {
             ajouter(elements, "pieces_manquantes", "Opérations dont une pièce justificative obligatoire manque",
                     ((Number) pieces.incompletes(null).get("total")).intValue(), "/pieces-manquantes");
         }
+        if (recherche != null) {
+            ajouterRecherche(elements, "avancements_a_faire",
+                    "Agents dont l'ancienneté d'échelon est atteinte : avancement à faire", "avancement");
+            ajouterRecherche(elements, "reclassements_a_faire",
+                    "Agents classés au-dessous de leur diplôme : reclassement à faire", "reclassement");
+        }
 
         // Ce qui arrive : chaque élément ouvre la liste des agents concernés.
+        // Après aujourd'hui seulement : une ancienneté déjà atteinte est un avancement à faire (plus haut).
         LocalDate aujourdhui = LocalDate.now();
-        LocalDate debutMois = aujourdhui.withDayOfMonth(1);
-        LocalDate finMois = debutMois.plusMonths(1).minusDays(1);
-        ajouter(elements, "anciennetes_du_mois", "Agents qui atteignent leur ancienneté d'échelon ce mois-ci",
-                aFaireRepository.ancienneteAtteinteEntre(debutMois, finMois),
-                recherche("date_anciennete_echelon", "BETWEEN", debutMois, finMois));
+        LocalDate demain = aujourdhui.plusDays(1);
+        LocalDate dansTrenteJours = aujourdhui.plusDays(30);
+        ajouter(elements, "anciennetes_30_jours",
+                "Agents qui atteignent leur ancienneté d'échelon dans les 30 prochains jours",
+                aFaireRepository.ancienneteAtteinteEntre(demain, dansTrenteJours),
+                recherche("date_anciennete_echelon", "BETWEEN", demain, dansTrenteJours));
         documentRhRepository.ancienneteRetraiteAnnees().ifPresent(annees -> {
             // Droit à la retraite dans les douze mois = embauché il y a « annees » ans, à douze mois près.
             LocalDate du = aujourdhui.minusYears(annees);
@@ -130,6 +148,14 @@ public class AFaireService {
     private static String recherche(String champ, String operateur, LocalDate du, LocalDate au) {
         return "/agents?recherche=" + encoder("{\"must\":[" + EN_ACTIVITE + ",{\"field\":\"" + champ
                 + "\",\"operator\":\"" + operateur + "\",\"value\":\"" + du + "\",\"upperValue\":\"" + au + "\"}]}");
+    }
+
+    /** Une opération à faire : le nombre d'agents dont le champ vaut A_FAIRE, et leur liste. */
+    private void ajouterRecherche(List<Element> elements, String code, String libelle, String champ) {
+        String criteres = "{\"must\":[" + EN_ACTIVITE + ",{\"field\":\"" + champ
+                + "\",\"operator\":\"EQ\",\"value\":\"A_FAIRE\"}]}";
+        ajouter(elements, code, libelle, recherche.rechercher(criteres, "COUNT").total(),
+                "/agents?recherche=" + encoder(criteres));
     }
 
     private static String encoder(String texte) {

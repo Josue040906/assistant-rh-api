@@ -115,7 +115,12 @@ final class RechercheAgentSchema {
             Map.entry("en_conge_jusquau", Champ.de("(SELECT MAX(cg.date_fin) FROM conge cg WHERE cg.employe_id = e.id AND CURRENT_DATE BETWEEN cg.date_debut AND cg.date_fin)", Type.DATE)),
             Map.entry("solde_conge", Champ.de(com.assistantrh.assistant_rh_api.repository.CongeRepository.SOLDE_CONGE, Type.NOMBRE)),
             Map.entry("date_anciennete_echelon", Champ.de(
-                    SituationCarriereRepository.DATE_ANCIENNETE_ECHELON, Type.DATE))
+                    SituationCarriereRepository.DATE_ANCIENNETE_ECHELON, Type.DATE)),
+            // Opérations à faire : A_FAIRE, EN_COURS, NON (avancement) ou A_JOUR (reclassement).
+            Map.entry("avancement", Champ.de(
+                    com.assistantrh.assistant_rh_api.repository.OperationsAFaire.AVANCEMENT, Type.CODE)),
+            Map.entry("reclassement", Champ.de(
+                    com.assistantrh.assistant_rh_api.repository.OperationsAFaire.RECLASSEMENT, Type.CODE))
     ));
 
     static final Map<String, Liste> LISTES = new TreeMap<>(Map.of(

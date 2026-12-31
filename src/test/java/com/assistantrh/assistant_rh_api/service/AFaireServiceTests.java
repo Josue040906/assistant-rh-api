@@ -25,15 +25,37 @@ class AFaireServiceTests {
         when(utilisateurs.estChefActif(7)).thenReturn(true);
         when(aFaire.comptesEnAttente()).thenReturn(2);
         when(aFaire.demandesApplicables()).thenReturn(6);
-        when(aFaire.dossiersIncomplets()).thenReturn(24);
 
         assertEquals(List.of(
                 new AFaireService.Element("comptes_en_attente",
                         "Demandes d'inscription en attente", 2, "/administration/demandes-inscription"),
-                new AFaireService.Element("demandes_applicables", "Demandes acceptées à appliquer", 6, "/documents?statut=APPLICABLE"),
-                new AFaireService.Element("dossiers_incomplets",
-                        "Dossiers d'agents incomplets", 24, "/agents?dossier=incomplet")
+                new AFaireService.Element("demandes_applicables", "Demandes acceptées à appliquer", 6, "/documents?statut=APPLICABLE")
         ), service.pour(7).elements());
+    }
+
+    @Test
+    void lesAvancementsEtReclassementsAFaireSeComptentAvecLeFiltreDeLaListeQuIlsOuvrent() {
+        RechercheAgentAvanceeService recherche = mock(RechercheAgentAvanceeService.class);
+        service.setRecherche(recherche);
+        when(recherche.rechercher(org.mockito.ArgumentMatchers.contains("\"avancement\""), org.mockito.ArgumentMatchers.eq("COUNT")))
+                .thenReturn(new RechercheAgentAvanceeService.Resultat(4, 0, List.of(), 0, false));
+        when(recherche.rechercher(org.mockito.ArgumentMatchers.contains("\"reclassement\""), org.mockito.ArgumentMatchers.eq("COUNT")))
+                .thenReturn(new RechercheAgentAvanceeService.Resultat(2, 0, List.of(), 0, false));
+
+        List<AFaireService.Element> elements = service.pour(8).elements();
+
+        AFaireService.Element avancements = elements.stream()
+                .filter(e -> e.code().equals("avancements_a_faire")).findFirst().orElseThrow();
+        assertEquals(4, avancements.nombre());
+        String critere = java.net.URLDecoder.decode(avancements.route().substring("/agents?recherche=".length()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        // Le nombre et la liste viennent du même filtre.
+        verify(recherche).rechercher(critere, "COUNT");
+        assertEquals(true, critere.contains("\"field\":\"avancement\",\"operator\":\"EQ\",\"value\":\"A_FAIRE\""));
+        assertEquals(true, critere.contains("\"field\":\"situation\",\"operator\":\"EQ\",\"value\":\"EN_ACTIVITE\""));
+        assertEquals(2, elements.stream().filter(e -> e.code().equals("reclassements_a_faire"))
+                .findFirst().orElseThrow().nombre());
+        assertEquals(false, elements.stream().anyMatch(e -> e.code().equals("dossiers_incomplets")));
     }
 
     @Test
@@ -73,8 +95,10 @@ class AFaireServiceTests {
         List<AFaireService.Element> elements = service.pour(7).elements();
 
         AFaireService.Element anciennete = elements.stream()
-                .filter(e -> e.code().equals("anciennetes_du_mois")).findFirst().orElseThrow();
+                .filter(e -> e.code().equals("anciennetes_30_jours")).findFirst().orElseThrow();
         assertEquals(3, anciennete.nombre());
+        // De demain à dans 30 jours : une ancienneté déjà atteinte est un avancement à faire.
+        verify(aFaire).ancienneteAtteinteEntre(java.time.LocalDate.now().plusDays(1), java.time.LocalDate.now().plusDays(30));
         String critere = java.net.URLDecoder.decode(anciennete.route().substring("/agents?recherche=".length()),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(true, critere.contains("\"field\":\"date_anciennete_echelon\",\"operator\":\"BETWEEN\""));
