@@ -90,10 +90,10 @@ class MessageAgentServiceTests {
     void unRefusDuFournisseurEstGardeEtPeutEtreRetente() {
         when(repository.trouver(7L)).thenReturn(Optional.of(Map.of("statut", "PROPOSE", "email_agent", "hery@mef.gov.mg",
                 "prenom", "Hery", "nom", "R", "sujet", "S", "corps", "C")));
-        when(envoi.envoyer(any(), any(), any(), any())).thenThrow(new IllegalStateException("Brevo a refusé l'envoi (401)"));
+        when(envoi.envoyer(any(), any(), any(), any())).thenThrow(new IllegalStateException("Le serveur d'envoi a refusé l'e-mail : 535"));
 
         assertThrows(IllegalStateException.class, () -> service.envoyer(7L, 5, null, null));
-        verify(repository).enregistrerEnvoi(7L, "ECHEC", "hery@mef.gov.mg", "S", "C", 5, null, "Brevo a refusé l'envoi (401)");
+        verify(repository).enregistrerEnvoi(7L, "ECHEC", "hery@mef.gov.mg", "S", "C", 5, null, "Le serveur d'envoi a refusé l'e-mail : 535");
     }
 
     @Test
@@ -105,7 +105,7 @@ class MessageAgentServiceTests {
 
     @Test
     void leModeJournalNEnvoieRienEtLeDit() {
-        EnvoiEmail journal = new EnvoiEmail("", "", "SYGPERS – Service du Personnel", null);
+        EnvoiEmail journal = new EnvoiEmail("", "SYGPERS – Service du Personnel", null);
 
         assertEquals("JOURNAL", journal.envoyer("hery@mef.gov.mg", "Hery", "S", "C"));
         assertEquals(false, journal.reel());

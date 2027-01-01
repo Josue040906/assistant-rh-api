@@ -38,7 +38,7 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
-		<!-- Envoi des e-mails par SMTP (Mailpit en local, serveur du ministère ensuite). -->
+		<!-- Envoi des e-mails par SMTP (Gmail, ou le serveur du ministère). -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-mail</artifactId>

@@ -18,8 +18,8 @@ import static org.mockito.Mockito.verify;
 class EnvoiEmailTests {
 
     @Test
-    void sansRienDeConfigureCestLeModeJournal() {
-        EnvoiEmail envoi = new EnvoiEmail("", "", "", (JavaMailSender) null, null);
+    void sansServeurCestLeModeJournal() {
+        EnvoiEmail envoi = new EnvoiEmail("", "", null);
 
         assertEquals("JOURNAL", envoi.canal());
         assertEquals("JOURNAL", envoi.envoyer("hery@mef.gov.mg", "Hery", "S", "C"));
@@ -27,9 +27,9 @@ class EnvoiEmailTests {
     }
 
     @Test
-    void avecUnServeurSmtpLEmailPartParSmtp() {
+    void avecUnServeurSmtpLEmailPartVersLAdresseDeLAgent() {
         JavaMailSender serveur = mock(JavaMailSender.class);
-        EnvoiEmail envoi = new EnvoiEmail("", "", "", serveur, null);
+        EnvoiEmail envoi = new EnvoiEmail("rh@mef.gov.mg", "", serveur);
 
         assertEquals("SMTP", envoi.canal());
         assertTrue(envoi.reel());
@@ -38,16 +38,16 @@ class EnvoiEmailTests {
         ArgumentCaptor<SimpleMailMessage> message = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(serveur).send(message.capture());
         assertArrayEquals(new String[] {"Hery RANDRIA <hery@mef.gov.mg>"}, message.getValue().getTo());
-        assertEquals("SYGPERS – Service du Personnel <sygpers@localhost>", message.getValue().getFrom());
+        assertEquals("SYGPERS – Service du Personnel <rh@mef.gov.mg>", message.getValue().getFrom());
         assertEquals("Votre avancement", message.getValue().getSubject());
         assertEquals("Bonjour", message.getValue().getText());
     }
 
     @Test
-    void unRefusDuServeurSmtpDevientUnEchecExplique() {
+    void unRefusDuServeurDevientUnEchecExplique() {
         JavaMailSender serveur = mock(JavaMailSender.class);
         doThrow(new MailSendException("connexion refusée")).when(serveur).send(any(SimpleMailMessage.class));
-        EnvoiEmail envoi = new EnvoiEmail("", "rh@mef.gov.mg", "Service RH", serveur, null);
+        EnvoiEmail envoi = new EnvoiEmail("rh@mef.gov.mg", "Service RH", serveur);
 
         IllegalStateException echec = assertThrows(IllegalStateException.class,
                 () -> envoi.envoyer("hery@mef.gov.mg", null, "S", "C"));
@@ -56,17 +56,11 @@ class EnvoiEmailTests {
     }
 
     @Test
-    void brevoPasseAvantSmtpQuandSaCleEstRemplie() {
-        EnvoiEmail envoi = new EnvoiEmail("cle", "rh@mef.gov.mg", "", mock(JavaMailSender.class), null);
+    void sansAdresseDExpediteurCestCelleDuCompteSmtp() {
+        EnvoiEmail envoi = new EnvoiEmail("", "", "smtp.exemple.mg", 587, "rh@exemple.mg", "secret");
 
-        assertEquals("BREVO", envoi.canal());
-    }
-
-    @Test
-    void sansAdresseDeServeurAucunSmtpNEstCree() {
-        EnvoiEmail envoi = new EnvoiEmail("", "", "", " ", 1025, "", "", null);
-
-        assertEquals("JOURNAL", envoi.canal());
-        assertEquals("SMTP", new EnvoiEmail("", "", "", "localhost", 1025, "", "", null).canal());
+        assertEquals("SMTP", envoi.canal());
+        assertEquals("SYGPERS – Service du Personnel <rh@exemple.mg>", envoi.expediteur());
+        assertEquals("JOURNAL", new EnvoiEmail("", "", " ", 587, "", "").canal());
     }
 }
